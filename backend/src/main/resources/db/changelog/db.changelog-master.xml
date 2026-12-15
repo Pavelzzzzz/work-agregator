@@ -14,5 +14,6 @@
     <include file="v1.7.0__add_search_text.xml" relativeToChangelogFile="true"/>
     <include file="v1.8.0__translation_surrogate_id.xml" relativeToChangelogFile="true"/>
     <include file="v1.9.0__search_text_to_text.xml" relativeToChangelogFile="true"/>
+    <include file="v1.10.0__company_name_unique.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

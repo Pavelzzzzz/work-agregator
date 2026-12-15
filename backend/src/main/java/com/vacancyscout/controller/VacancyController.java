@@ -7,7 +7,9 @@ import com.vacancyscout.service.VacancySearchService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 @RestController
@@ -22,7 +24,10 @@ public class VacancyController {
 
   @GetMapping("/{id}")
   public Mono<Vacancy> get(@PathVariable UUID id) {
-    return searchService.findById(id);
+    return searchService
+        .findById(id)
+        .switchIfEmpty(
+            Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Vacancy not found")));
   }
 
   @GetMapping("/search")

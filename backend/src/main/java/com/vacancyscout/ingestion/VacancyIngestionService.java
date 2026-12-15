@@ -113,18 +113,24 @@ public class VacancyIngestionService {
     if (companyName == null) {
       return Mono.empty();
     }
-    var now = LocalDateTime.now();
-    var company =
-        Company.builder()
-            .id(UUID.randomUUID())
-            .name(companyName)
-            .isActive(true)
-            .createdAt(now)
-            .updatedAt(now)
-            .build();
     return companyRepository
-        .save(company)
-        .then()
+        .findByName(companyName)
+        .hasElements()
+        .flatMap(exists -> {
+          if (exists) {
+            return Mono.empty();
+          }
+          var now = LocalDateTime.now();
+          var company =
+              Company.builder()
+                  .id(UUID.randomUUID())
+                  .name(companyName)
+                  .isActive(true)
+                  .createdAt(now)
+                  .updatedAt(now)
+                  .build();
+          return companyRepository.save(company).then();
+        })
         .onErrorResume(e -> {
           // Unique constraint violation — company was just created by another concurrent
           // request

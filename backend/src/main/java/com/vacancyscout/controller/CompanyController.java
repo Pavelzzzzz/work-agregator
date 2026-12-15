@@ -3,7 +3,9 @@ package com.vacancyscout.controller;
 import com.vacancyscout.model.Company;
 import com.vacancyscout.service.company.CompanyService;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -23,12 +25,19 @@ public class CompanyController {
 
   @GetMapping("/by-name")
   public Mono<Company> getByName(@RequestParam String name) {
-    return companyService.getByName(name);
+    return companyService
+        .getByName(name)
+        .switchIfEmpty(
+            Mono.error(
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Company not found: " + name)));
   }
 
   @GetMapping("/{id}")
   public Mono<Company> get(@PathVariable UUID id) {
-    return companyService.getById(id);
+    return companyService
+        .getById(id)
+        .switchIfEmpty(
+            Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Company not found")));
   }
 
   @PostMapping

@@ -80,6 +80,7 @@ class VacancyIngestionServiceTest {
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/111")).thenReturn(Mono.just(detail));
     when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
     service.scheduledIngestion();
@@ -118,11 +119,33 @@ class VacancyIngestionServiceTest {
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/333")).thenReturn(Mono.just(detail));
     when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
     service.scheduledIngestion();
 
     verify(companyRepository, timeout(5000).times(1)).save(any());
+  }
+
+  @Test
+  void scheduledIngestion_existingCompany_doesNotCreateDuplicate() {
+    var item = sampleItem("888", "Java Dev", "OldCorp");
+    var detail = sampleDetail("888", "Java Dev");
+
+    when(rssSource.fetch("java")).thenReturn(Flux.just(item));
+    when(rssSource.fetch("python")).thenReturn(Flux.empty());
+    when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "888"))
+        .thenReturn(Mono.just(false));
+    when(detailFetcher.fetch("https://rabota.by/vacancy/888")).thenReturn(Mono.just(detail));
+    // Company with this name already exists (sampleDetail hardcodes "EPAM Systems")
+    when(companyRepository.findByName("EPAM Systems"))
+        .thenReturn(Flux.just(Company.builder().name("EPAM Systems").build()));
+    when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
+
+    service.scheduledIngestion();
+
+    verify(companyRepository, timeout(5000).times(0)).save(any());
+    verify(vacancyRepository, timeout(5000).times(1)).insertVacancy(any());
   }
 
   @Test
@@ -136,6 +159,7 @@ class VacancyIngestionServiceTest {
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/444")).thenReturn(Mono.just(detail));
     when(companyRepository.save(any())).thenReturn(Mono.error(new RuntimeException("duplicate")));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
     service.scheduledIngestion();
@@ -154,6 +178,7 @@ class VacancyIngestionServiceTest {
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/555")).thenReturn(Mono.empty());
     when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
     service.scheduledIngestion();
@@ -198,6 +223,7 @@ class VacancyIngestionServiceTest {
     when(detailFetcher.fetch("https://rabota.by/vacancy/100")).thenReturn(Mono.just(detail1));
     when(detailFetcher.fetch("https://rabota.by/vacancy/200")).thenReturn(Mono.just(detail2));
     when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
     service.scheduledIngestion();
@@ -217,6 +243,7 @@ class VacancyIngestionServiceTest {
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/777")).thenReturn(Mono.just(detail));
     when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
     var eventCaptor = ArgumentCaptor.forClass(com.vacancyscout.dto.VacancyUpdateEvent.class);

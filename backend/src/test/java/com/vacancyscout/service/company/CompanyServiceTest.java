@@ -21,4 +21,23 @@ public class CompanyServiceTest {
     assertThat(result).isNotNull();
     assertThat(result).hasSizeGreaterThan(0);
   }
+
+  @Test
+  void getByName_shouldReturnFirstRowWhenDuplicatesExist() {
+    Company first = Company.builder().id(UUID.randomUUID()).name("ACME").isActive(true).build();
+    Company second = Company.builder().id(UUID.randomUUID()).name("ACME").isActive(true).build();
+    Mockito.when(companyRepository.findByName("ACME")).thenReturn(Flux.just(first, second));
+
+    var result = service.getByName("ACME").block();
+
+    assertThat(result).isNotNull();
+    assertThat(result.getId()).isEqualTo(first.getId());
+  }
+
+  @Test
+  void getByName_shouldReturnEmptyWhenMissing() {
+    Mockito.when(companyRepository.findByName("GHOST")).thenReturn(Flux.empty());
+
+    assertThat(service.getByName("GHOST").block()).isNull();
+  }
 }

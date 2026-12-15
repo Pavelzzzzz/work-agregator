@@ -10,6 +10,7 @@ import com.vacancyscout.dto.SearchResponse;
 import com.vacancyscout.service.VacancySearchService;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -146,5 +147,17 @@ public class VacancyControllerTest {
     when(searchService.search(any())).thenReturn(Mono.error(new RuntimeException("db error")));
 
     webTestClient.get().uri("/api/vacancies/search").exchange().expectStatus().is5xxServerError();
+  }
+
+  @Test
+  void get_whenNotFound_returns404() {
+    when(searchService.findById(any())).thenReturn(Mono.empty());
+
+    webTestClient
+        .get()
+        .uri("/api/vacancies/{id}", UUID.randomUUID())
+        .exchange()
+        .expectStatus()
+        .isNotFound();
   }
 }

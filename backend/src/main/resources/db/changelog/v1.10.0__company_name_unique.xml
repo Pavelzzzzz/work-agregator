@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <!--
+      Vacancy ingestion created duplicate companies (ensureCompany always inserted a
+      new row). Vacancies reference companies by name only (no FK), so removing the
+      extra rows is safe: keep the oldest row per name.
+    -->
+    <changeSet id="v1.10.0-company-name-dedup" author="vacancyscout">
+        <comment>Remove duplicate companies, keeping the oldest row per name</comment>
+        <sql>
+            DELETE FROM companies
+            WHERE id NOT IN (
+                SELECT DISTINCT ON (name) id
+                FROM companies
+                ORDER BY name, created_at, id
+            )
+        </sql>
+    </changeSet>
+
+    <changeSet id="v1.10.0-company-name-unique" author="vacancyscout">
+        <comment>Prevent duplicate company names at the database level</comment>
+        <addUniqueConstraint tableName="companies"
+                             columnNames="name"
+                             constraintName="uq_companies_name"/>
+    </changeSet>
+</databaseChangeLog>

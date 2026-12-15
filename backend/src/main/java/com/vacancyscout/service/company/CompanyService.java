@@ -24,7 +24,9 @@ public class CompanyService {
   }
 
   public Mono<Company> getByName(String name) {
-    return companyRepository.findByName(name);
+    // .next() defensively takes the first row: legacy databases may still hold
+    // duplicates until the unique constraint migration runs.
+    return companyRepository.findByName(name).next();
   }
 
   public Mono<Company> create(Company company) {

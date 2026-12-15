@@ -66,18 +66,43 @@ public class CompanyControllerTest {
   }
 
   @Test
-  void getById_notFound_returnsEmptyBody() {
+  void getById_notFound_returns404() {
     UUID id = UUID.randomUUID();
     when(companyService.getById(id)).thenReturn(Mono.empty());
 
+    webTestClient.get().uri("/api/companies/{id}", id).exchange().expectStatus().isNotFound();
+  }
+
+  @Test
+  void getByName_found_returnsCompany() {
+    when(companyService.getByName("Acme Corp"))
+        .thenReturn(
+            Mono.just(
+                Company.builder().id(UUID.randomUUID()).name("Acme Corp").isActive(true).build()));
+
     webTestClient
         .get()
-        .uri("/api/companies/{id}", id)
+        .uri(uriBuilder ->
+            uriBuilder.path("/api/companies/by-name").queryParam("name", "Acme Corp").build())
         .exchange()
         .expectStatus()
         .isOk()
         .expectBody()
-        .isEmpty();
+        .jsonPath("$.name")
+        .isEqualTo("Acme Corp");
+  }
+
+  @Test
+  void getByName_notFound_returns404() {
+    when(companyService.getByName("Ghost Corp")).thenReturn(Mono.empty());
+
+    webTestClient
+        .get()
+        .uri(uriBuilder ->
+            uriBuilder.path("/api/companies/by-name").queryParam("name", "Ghost Corp").build())
+        .exchange()
+        .expectStatus()
+        .isNotFound();
   }
 
   @Test
