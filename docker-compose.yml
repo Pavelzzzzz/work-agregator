@@ -22,6 +22,8 @@ services:
       - "5173:80"
     depends_on:
       - backend
+    environment:
+      - BACKEND_URL=http://backend:8080
   db:
     # ВАЖНО: PostgreSQL 16 не может открыть data directory от 15.x.
     # При обновлении существующего тома сначала выполните:

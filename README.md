@@ -13,7 +13,7 @@
 | AI | LM Studio (Qwen) — локальная LLM |
 | Frontend | Vue 3.5 + TypeScript 5.9 + Vite 8 + Pinia 4 + Tailwind 4 |
 | CI/CD | GitHub Actions |
-| Deploy | Docker Compose (dev), Kubernetes (prod) |
+| Deploy | Docker Compose (dev), k3s (автообновление из GHCR) |
 | Testing | JUnit 5, Mockito, Testcontainers 2, WireMock, Jacoco |
 
 ## Быстрый старт
@@ -74,6 +74,7 @@ it-vacancy-aggregator/
 │   │   ├── router/              # Vue Router
 │   │   └── composables/         # Reusable logic
 ├── k8s/                         # Kubernetes manifests
+│   ├── k3s/                     # k3s: один manifests.yaml + bootstrap/update скрипты
 │   ├── dev/                     # Development environment
 │   └── prod/                    # Production environment
 ├── docs/                        # Documentation
@@ -154,6 +155,11 @@ curl -N -H "Accept: text/event-stream" \
 - Юнит-тесты с Jacoco coverage report
 - Typecheck, линтеры и сборка frontend
 - Валидация Liquibase changelog
+- Job `publish` (только push в `master`, после зелёных тестов): сборка Docker-образов
+  и пуш в `ghcr.io/pavelzzzzz/work-agregator-{backend,frontend}` с тегами
+  `:latest` и `:sha-<короткий SHA>`
+
+Секретов в GitHub не требуется: пуш использует автоматический `GITHUB_TOKEN`.
 
 ## Деплой
 
@@ -162,7 +168,28 @@ curl -N -H "Accept: text/event-stream" \
 docker compose up -d
 ```
 
-### Kubernetes (dev/prod)
+### k3s (основной, автодеплой)
+
+Одна команда на сервере (из home) — распаковывает манифесты и скрипты
+в `k3s/work_agregator`, применяет их и ставит systemd-таймер:
+
+```bash
+mkdir -p k3s/work_agregator && curl -fsSL https://github.com/Pavelzzzzz/work-agregator/archive/refs/heads/master.tar.gz | tar -xz --strip-components=3 -C k3s/work_agregator --wildcards '*/k8s/k3s/*' && cd k3s/work_agregator && chmod +x bootstrap-k3s.sh update.sh && sudo ./bootstrap-k3s.sh
+```
+
+Дальше всё автоматически:
+
+```
+git push → CI (тесты) → пуш образов в GHCR → ≤5 мин → таймер на сервере обновил k3s
+```
+
+Ручные команды: `./update.sh --status`, `./update.sh`, лог —
+`journalctl -u vacancy-scout-update.service -f`. Подробности — `k8s/k3s/README.md`.
+
+Единственный ручной шаг — сделать пакеты GHCR Public
+(GitHub → Packages → Change visibility).
+
+### Kubernetes (dev/prod, ручной)
 ```bash
 # Dev
 kubectl apply -f k8s/dev/namespace.yaml

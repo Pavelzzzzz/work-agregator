@@ -1,125 +1,97 @@
-# VacancyScout — k3s Deployment
+# VacancyScout — деплой на k3s (автообновление из GHCR)
 
-## Требования
+Все файлы лежат в одной папке и применяются отсюда же:
 
-- k3s (>= 1.28)
-- kubectl (настроен на k3s кластер)
-- Docker (для сборки образов)
-- Docker socket: `/var/run/docker.sock` (k3s использует docker runtime)
+```
+manifests.yaml       # все ресурсы k3s в одном YAML
+bootstrap-k3s.sh     # первичная установка + systemd-таймер
+update.sh            # проверка GHCR и обновление (его же крутит таймер)
+README.md
+```
 
-## Быстрый старт
+## Установка одной командой
+
+Из home-каталога на сервере:
 
 ```bash
-# 1. Развернуть
-./k3s/deploy.sh
-
-# 2. Проверить
-kubectl get pods -n vacancy-scout
-kubectl get svc -n vacancy-scout
-kubectl get ingress -n vacancy-scout
+mkdir -p k3s/work_agregator && curl -fsSL https://github.com/Pavelzzzzz/work-agregator/archive/refs/heads/master.tar.gz | tar -xz --strip-components=3 -C k3s/work_agregator --wildcards '*/k8s/k3s/*' && cd k3s/work_agregator && chmod +x bootstrap-k3s.sh update.sh && sudo ./bootstrap-k3s.sh
 ```
 
-## Архитектура
+Скрипт применит манифесты, дождётся PostgreSQL и поставит systemd-таймер
+`vacancy-scout-update.timer` (каждые 5 минут, интервал меняется через
+`UPDATE_INTERVAL=10min sudo -E ./bootstrap-k3s.sh`).
+
+## Как работает автообновление
 
 ```
-                  ┌─────────────────┐
-                  │   Traefik LB    │
-                  │  (встроенный)   │
-                  └────┬──────────┬─┘
-                       │          │
-              :80/vacancy.local  :8080/api
-                       │          │
-            ┌──────────┘          └──────────┐
-            ▼                                ▼
-   ┌─────────────────┐            ┌─────────────────┐
-   │ vacancy-scout   │            │ vacancy-scout   │
-   │ -frontend (x2)  │            │ -backend  (x2)  │
-   └────────┬────────┘            └────────┬────────┘
-            │                              │
-            │                    ┌─────────▼─────────┐
-            │                    │ vacancy-scout-db   │
-            │                    │ (StatefulSet x1)   │
-            │                    │ 10Gi PVC           │
-            │                    └─────────┬─────────┘
-            │                              │
-            │                    ┌─────────▼─────────┐
-            │                    │ vacancy-scout-redis│
-            │                    │ (x1)              │
-            │                    └───────────────────┘
+git push master
+  └─► GitHub Actions (CI)
+        ├─ тесты, линты, сборка, валидация Liquibase
+        └─ job publish (только после зелёных тестов)
+             └─ docker build + push → ghcr.io/pavelzzzzz/work-agregator-{backend,frontend}:latest
+
+сервер, каждые 5 минут (systemd-таймер → update.sh):
+  curl digest тега :latest у GHCR
+    → отличается от аннотации vacancy-scout/last-digest на Deployment?
+    → да: kubectl set image ...@sha256:<digest> → rollout status → запись аннотации
 ```
 
-## Манифесты
+Новая версия применяется сама в течение ~5 минут после зелёного CI.
+Образы закрепляются по digest: откат — `kubectl rollout undo deployment/<name> -n vacancy-scout`.
 
-| Файл | Описание |
-|------|----------|
-| `00-namespace.yaml` | Namespace `vacancy-scout` |
-| `01-secrets.yaml` | Секреты: DB, Redis, R2DBC URL |
-| `02-database.yaml` | PostgreSQL 16 (StatefulSet + PVC 10Gi) |
-| `03-redis.yaml` | Redis 8 (Deployment x1) |
-| `04-backend.yaml` | Backend Spring Boot (Deployment x2) |
-| `05-frontend.yaml` | Frontend Nginx (Deployment x2) |
-| `06-ingress.yaml` | Traefik Ingress (vacancy.local) |
-
-## Масштабирование
+## Ручные команды
 
 ```bash
-# Backend
-kubectl scale deployment/vacancy-scout-backend -n vacancy-scout --replicas=5
-
-# Frontend
-kubectl scale deployment/vacancy-scout-frontend -n vacancy-scout --replicas=3
-```
-
-## Обновление
-
-```bash
-# Пересобрать и обновить
-./k3s/deploy.sh
-
-# Или вручную:
-docker build -t vacancy-backend:latest -f backend/Dockerfile .
-docker build -t vacancy-frontend:latest -f frontend/Dockerfile .
-kubectl set image deployment/vacancy-scout-backend vacancy-backend=vacancy-backend:latest -n vacancy-scout
-kubectl set image deployment/vacancy-scout-frontend frontend=vacancy-frontend:latest -n vacancy-scout
-```
-
-## Логи
-
-```bash
-# Backend
+./update.sh --status   # что видит GHCR и что применено
+./update.sh            # проверить и обновить немедленно
+sudo ./bootstrap-k3s.sh # переустановить/применить манифесты и таймер заново
+kubectl get all,ingress -n vacancy-scout
 kubectl logs -f deployment/vacancy-scout-backend -n vacancy-scout
-
-# Database
-kubectl logs -f vacancy-scout-db-0 -n vacancy-scout
-
-# Ингress
-kubectl logs -f deployment/traefik -n kube-system
+journalctl -u vacancy-scout-update.service -f   # лог автопроверки
 ```
+
+## Состав манифестов (`manifests.yaml`)
+
+| Ресурс | Описание |
+|--------|----------|
+| Namespace `vacancy-scout` | Пространство имён |
+| Secret `vacancy-secrets` | Пароль и адреса БД/Redis |
+| PVC 10Gi + StatefulSet + Service | PostgreSQL 16 (local-path) |
+| Deployment + Service | Redis 8 |
+| Deployment ×2 + Service | Backend Spring Boot (ghcr.io, порт 8080) |
+| Deployment ×2 + Service | Frontend Nginx с `${BACKEND_URL}` (ghcr.io, порт 80) |
+| Ingress (Traefik) | `/api` → backend, `/` → frontend; без host — работает по IP сервера |
+
+Доступ: `http://<IP-сервера>/` и `http://<IP-сервера>/api/...`.
+
+## Что нужно в GitHub (один раз)
+
+**GitHub → Packages → `work-agregator-backend` и `work-agregator-frontend`
+→ Package settings → Change visibility → Public.**
+
+Без этого и кластер, и `update.sh` не смогут читать образы. Для приватных
+пакетов задайте токен: `GHCR_USER` + `GHCR_TOKEN` (PAT с `read:packages`) —
+либо в окружении, либо строкой `Environment=` в
+`/etc/systemd/system/vacancy-scout-update.service`.
+
+Секретов в GitHub Actions не требуется: пуш образов идёт через автоматический
+`GITHUB_TOKEN`, деплой — локальным `kubectl` на сервере.
 
 ## Troubleshooting
 
-### Pod не запускается
 ```bash
+# Поды в ImagePullBackOut — образы ещё не опубликованы или пакет приватный
 kubectl describe pod -n vacancy-scout -l app.kubernetes.io/component=backend
-kubectl get events -n vacancy-scout --sort-by='.lastTimestamp'
-```
+./update.sh --status
 
-### Секреты не применяются
-```bash
-kubectl get secret vacancy-secrets -n vacancy-scout -o yaml
-kubectl delete secret vacancy-secrets -n vacancy-scout
-kubectl apply -f k3s/01-secrets.yaml
-```
+# Таймер не работает
+systemctl status vacancy-scout-update.timer
+journalctl -u vacancy-scout-update.service -n 50
 
-### Database connection refused
-```bash
-# Подождать инициализации БД
-kubectl wait --for=condition=ready pod/vacancy-scout-db-0 -n vacancy-scout --timeout=120s
-```
+# БД не поднимается
+kubectl describe pod vacancy-scout-db-0 -n vacancy-scout
 
-### Очистка
-```bash
+# Полная очистка (PVC останется)
 kubectl delete namespace vacancy-scout
-# PVC останется! Удалить вручную:
-kubectl delete pvc postgres-data-vacancy-scout-db-0 -n vacancy-scout
+kubectl delete pvc vacancy-db-pvc -n vacancy-scout   # после удаления namespace
 ```

@@ -1,0 +1,400 @@
+# VacancyScout — единый набор манифестов для k3s.
+# Применяется одной командой:
+#   kubectl apply -f manifests.yaml
+# Образы публикуются CI в ghcr.io, обновление — скриптом update.sh
+# (его же запускает systemd-таймер, см. bootstrap-k3s.sh).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/managed-by: k3s
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vacancy-secrets
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+type: Opaque
+stringData:
+  db-password: "vacancy_scout"
+  r2dbc-url: "r2dbc:postgresql://vacancy-scout-db.vacancy-scout.svc.cluster.local:5432/vacancy_scout"
+  db-host: "vacancy-scout-db.vacancy-scout.svc.cluster.local"
+  redis-host: "vacancy-scout-redis.vacancy-scout.svc.cluster.local"
+  db-username: "vacancy_scout"
+  db-name: "vacancy_scout"
+  db-port: "5432"
+  redis-port: "6379"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vacancy-db-pvc
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: local-path
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vacancy-scout-db
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: database
+spec:
+  serviceName: vacancy-scout-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vacancy-scout-db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vacancy-scout-db
+        app.kubernetes.io/component: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-password
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-name
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+              subPath: postgres
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - vacancy_scout
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - vacancy_scout
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      volumes:
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: vacancy-db-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vacancy-scout-db
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: database
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: vacancy-scout-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vacancy-scout-redis
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vacancy-scout-redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vacancy-scout-redis
+        app.kubernetes.io/component: cache
+    spec:
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          ports:
+            - containerPort: 6379
+              name: redis
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:
+            tcpSocket:
+              port: 6379
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 6379
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vacancy-scout-redis
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: cache
+spec:
+  selector:
+    app.kubernetes.io/name: vacancy-scout-redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+      name: redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vacancy-scout-backend
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vacancy-scout-backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vacancy-scout-backend
+        app.kubernetes.io/component: backend
+    spec:
+      containers:
+        - name: backend
+          # CI публикует образы в ghcr.io (см. .github/workflows/ci.yml, job publish).
+          # update.sh подменяет тег на digest (@sha256:...) при обновлении.
+          image: ghcr.io/pavelzzzzz/work-agregator-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-host
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-password
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-username
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-name
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: db-port
+            - name: R2DBC_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: r2dbc-url
+            - name: REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: redis-host
+            - name: REDIS_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: vacancy-secrets
+                  key: redis-port
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vacancy-scout-backend
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: backend
+spec:
+  selector:
+    app.kubernetes.io/name: vacancy-scout-backend
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vacancy-scout-frontend
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vacancy-scout-frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vacancy-scout-frontend
+        app.kubernetes.io/component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/pavelzzzzz/work-agregator-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+              name: http
+          env:
+            # nginx резолвит upstream на старте, поэтому имя сервиса обязано
+            # совпадать с Service из этого же файла.
+            - name: BACKEND_URL
+              value: "http://vacancy-scout-backend:8080"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vacancy-scout-frontend
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+    app.kubernetes.io/component: frontend
+spec:
+  selector:
+    app.kubernetes.io/name: vacancy-scout-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      name: http
+---
+# Встроенный Traefik k3s. Без host — матчит любой IP сервера.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vacancy-scout-ingress
+  namespace: vacancy-scout
+  labels:
+    app.kubernetes.io/part-of: vacancy-scout
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: vacancy-scout-backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vacancy-scout-frontend
+                port:
+                  number: 80
