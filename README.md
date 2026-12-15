@@ -174,7 +174,7 @@ docker compose up -d
 в `k3s/work_agregator`, применяет их и ставит systemd-таймер:
 
 ```bash
-mkdir -p k3s/work_agregator && curl -fsSL https://github.com/Pavelzzzzz/work-agregator/archive/refs/heads/master.tar.gz | tar -xz --strip-components=3 -C k3s/work_agregator --wildcards '*/k8s/k3s/*' && cd k3s/work_agregator && chmod +x bootstrap-k3s.sh update.sh && sudo ./bootstrap-k3s.sh 9080
+mkdir -p k3s/work_agregator && curl -fsSL https://github.com/Pavelzzzzz/work-agregator/archive/refs/heads/master.tar.gz | tar -xz --strip-components=3 -C k3s/work_agregator --wildcards '*/k8s/k3s/*' && cd k3s/work_agregator && chmod +x bootstrap-k3s.sh update.sh && ./bootstrap-k3s.sh 9080
 ```
 
 Приложение открывается как `http://<IP-сервера>:9080/` — последний аргумент

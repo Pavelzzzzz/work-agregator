@@ -7,11 +7,15 @@
 #    и автоматически подхватывает новые образы из GHCR.
 #
 # Запуск (из папки с файлами):
-#   sudo ./bootstrap-k3s.sh [PORT]
+#   ./bootstrap-k3s.sh [PORT]
 #
 # PORT — host-порт Traefik для приложения (по умолчанию 8080, т.к. 80 может
 # быть занят другим сервисом, например веб-интерфейсом NAS). Внутри кластера
 # Traefik всегда слушает 80, меняется только наружу.
+#
+# root нужен только для установки systemd-таймера (запись в /etc/systemd/system);
+# без root манифесты и порт применяются, а автопроверку скрипт предложит
+# добавить в пользовательский crontab.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,7 +37,6 @@ esac
 
 [ -f "$SCRIPT_DIR/manifests.yaml" ] || error "manifests.yaml не найден рядом со скриптом ($SCRIPT_DIR)"
 [ -f "$SCRIPT_DIR/update.sh" ]      || error "update.sh не найден рядом со скриптом ($SCRIPT_DIR)"
-[ "$(id -u)" -eq 0 ] || error "запустите через sudo: sudo ./bootstrap-k3s.sh"
 command -v curl >/dev/null 2>&1 || error "curl не установлен (apt install -y curl)"
 
 # --- kubectl -----------------------------------------------------------------
@@ -83,7 +86,9 @@ ensure_traefik_port() {
 ensure_traefik_port
 
 # --- systemd-таймер автодеплоя ----------------------------------------------
-if command -v systemctl >/dev/null 2>&1; then
+# Запись юнитов и systemctl доступны только root; без root ставим cron в
+# пользовательский crontab.
+if [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null 2>&1; then
   info "Ставим systemd-таймер (${UNIT}.timer, интервал ${INTERVAL}) ..."
   cat > "${UNIT_DIR}/${UNIT}.service" <<EOF
 [Unit]
@@ -113,8 +118,14 @@ EOF
   systemctl enable --now "${UNIT}.timer"
   systemctl start "${UNIT}.service" || warn "первый прогон update.sh завершился с ошибкой (образы ещё не опубликованы?)"
 else
-  warn "systemctl не найден — таймер не установлен. Добавьте в cron вручную:"
-  warn "  */5 * * * * ${SCRIPT_DIR}/update.sh >> /var/log/vacancy-scout-update.log 2>&1"
+  warn "не root (или нет systemctl) — systemd-таймер не установлен."
+  if [ "$(id -u)" -eq 0 ]; then
+    warn "Запустите с root, чтобы поставить таймер: sudo $0 ${APP_PORT}"
+  else
+    warn "Добавьте автопроверку в пользовательский crontab (crontab -e):"
+    warn "  */5 * * * * ${SCRIPT_DIR}/update.sh >> /tmp/vacancy-scout-update.log 2>&1"
+    warn "или повторите установку от root: sudo $0 ${APP_PORT}"
+  fi
 fi
 
 # --- Статус ------------------------------------------------------------------
