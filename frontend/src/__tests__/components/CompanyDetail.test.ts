@@ -76,9 +76,7 @@ describe("CompanyDetail", () => {
 
     expect(wrapper.text()).toContain("Acme");
     expect(wrapper.text()).toContain("Java Developer");
-    expect(mockedSearch).toHaveBeenCalledWith(
-      expect.objectContaining({ companyName: "Acme" }),
-    );
+    expect(mockedSearch).toHaveBeenCalledWith(expect.objectContaining({ companyName: "Acme" }));
   });
 
   it("shows a message when the company has no vacancies", async () => {
