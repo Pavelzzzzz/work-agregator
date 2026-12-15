@@ -7,7 +7,11 @@
 #    и автоматически подхватывает новые образы из GHCR.
 #
 # Запуск (из папки с файлами):
-#   sudo ./bootstrap-k3s.sh
+#   sudo ./bootstrap-k3s.sh [PORT]
+#
+# PORT — host-порт Traefik для приложения (по умолчанию 8080, т.к. 80 может
+# быть занят другим сервисом, например веб-интерфейсом NAS). Внутри кластера
+# Traefik всегда слушает 80, меняется только наружу.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,11 +19,17 @@ NAMESPACE="vacancy-scout"
 UNIT="vacancy-scout-update"
 UNIT_DIR="${UNIT_DIR:-/etc/systemd/system}"
 INTERVAL="${UPDATE_INTERVAL:-5min}"
+APP_PORT="${1:-${APP_PORT:-8080}}"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 info()  { echo -e "${GREEN}[INFO]${NC} $*"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
+
+case "$APP_PORT" in
+  ''|*[!0-9]*) error "некорректный порт: '$APP_PORT' (ожидается число, например 9080)" ;;
+  0|1023) error "порт $APP_PORT зарезервирован/привилегированный — выберите от 1024" ;;
+esac
 
 [ -f "$SCRIPT_DIR/manifests.yaml" ] || error "manifests.yaml не найден рядом со скриптом ($SCRIPT_DIR)"
 [ -f "$SCRIPT_DIR/update.sh" ]      || error "update.sh не найден рядом со скриптом ($SCRIPT_DIR)"
@@ -45,6 +55,32 @@ info "Ожидание PostgreSQL ..."
 "${KUBECTL[@]}" wait --for=condition=ready "pod/vacancy-scout-db-0" -n "$NAMESPACE" --timeout=180s \
   || warn "под БД не готов за 180s — проверьте: kubectl describe pod vacancy-scout-db-0 -n $NAMESPACE"
 "${KUBECTL[@]}" rollout status "deployment/vacancy-scout-redis" -n "$NAMESPACE" --timeout=120s || true
+
+# --- Порт приложения (Traefik) ----------------------------------------------
+# Внутри кластера Traefik всегда слушает 80; наружу его выводит ServiceLB.
+# Если 80 занят (веб-интерфейс NAS и т.п.) — меняем port у сервиса traefik.
+ensure_traefik_port() {
+  local idx cur
+  idx="$("${KUBECTL[@]}" get svc traefik -n kube-system \
+        -o jsonpath='{range .spec.ports[*]}{.name}{"|"}{.port}{"\n"}{end}' 2>/dev/null \
+        | awk -F'|' '$1=="web" {print NR; exit}')" || true
+  if [ -z "$idx" ]; then
+    warn "сервис traefik в kube-system не найден — порт не настраиваем"
+    return 0
+  fi
+  idx=$((idx - 1))
+  cur="$("${KUBECTL[@]}" get svc traefik -n kube-system -o jsonpath="{.spec.ports[${idx}].port}")"
+  if [ "$cur" = "$APP_PORT" ]; then
+    info "Traefik: наружу уже порт ${APP_PORT}"
+    return 0
+  fi
+  info "Traefik: меняю наружный порт ${cur} → ${APP_PORT}"
+  "${KUBECTL[@]}" patch svc traefik -n kube-system --type=json \
+    -p "[{\"op\":\"replace\",\"path\":\"/spec/ports/${idx}/port\",\"value\":${APP_PORT}}]"
+  "${KUBECTL[@]}" rollout status "daemonset/svclb-traefik" -n kube-system --timeout=120s 2>/dev/null \
+    || sleep 5   # ServiceLB пересоздаёт svclb-под под новый порт
+}
+ensure_traefik_port
 
 # --- systemd-таймер автодеплоя ----------------------------------------------
 if command -v systemctl >/dev/null 2>&1; then
@@ -86,6 +122,12 @@ echo
 info "Состояние кластера:"
 "${KUBECTL[@]}" get namespace "$NAMESPACE" >/dev/null 2>&1 && "${KUBECTL[@]}" get all,ingress -n "$NAMESPACE" || true
 
+echo
+HOST_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')" || HOST_IP=""
+if [ -z "$HOST_IP" ]; then
+  HOST_IP="$(hostname -I 2>/dev/null | awk '{print $1}')" || HOST_IP=""
+fi
+info "Приложение: http://${HOST_IP:-<IP-сервера>}:${APP_PORT}/"
 echo
 info "Готово. Дальше:"
 echo "  1. GitHub → Packages → work-agregator-backend и work-agregator-frontend"

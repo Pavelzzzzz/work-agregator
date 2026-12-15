@@ -11,15 +11,34 @@ README.md
 
 ## Установка одной командой
 
-Из home-каталога на сервере:
+Из home-каталога на сервере (порт `9080` — наружный порт приложения):
 
 ```bash
-mkdir -p k3s/work_agregator && curl -fsSL https://github.com/Pavelzzzzz/work-agregator/archive/refs/heads/master.tar.gz | tar -xz --strip-components=3 -C k3s/work_agregator --wildcards '*/k8s/k3s/*' && cd k3s/work_agregator && chmod +x bootstrap-k3s.sh update.sh && sudo ./bootstrap-k3s.sh
+mkdir -p k3s/work_agregator && curl -fsSL https://github.com/Pavelzzzzz/work-agregator/archive/refs/heads/master.tar.gz | tar -xz --strip-components=3 -C k3s/work_agregator --wildcards '*/k8s/k3s/*' && cd k3s/work_agregator && chmod +x bootstrap-k3s.sh update.sh && sudo ./bootstrap-k3s.sh 9080
 ```
 
-Скрипт применит манифесты, дождётся PostgreSQL и поставит systemd-таймер
-`vacancy-scout-update.timer` (каждые 5 минут, интервал меняется через
-`UPDATE_INTERVAL=10min sudo -E ./bootstrap-k3s.sh`).
+Скрипт применит манифесты, дождётся PostgreSQL, выведет Traefik на указанный
+host-порт и поставит systemd-таймер `vacancy-scout-update.timer`
+(каждые 5 минут; интервал меняется через `UPDATE_INTERVAL=10min`).
+
+## Порты
+
+| Порт | Сервис |
+|------|--------|
+| 80 | веб-интерфейс NAS (openmediavault) — **не наш** |
+| **9080** | **Vacancy Scout** → `http://192.168.1.100:9080/` |
+| 30080 | llama.cpp (LLM-сервер) — не связан с приложением |
+| 6443 | k3s API |
+
+Внутри кластера Traefik всегда слушает `80`; `bootstrap-k3s.sh` меняет только
+наружный port у сервиса `traefik` (ServiceLB). Сменить порт позже:
+
+```bash
+sudo ./bootstrap-k3s.sh 9090     # новый порт
+# или руками:
+kubectl patch svc traefik -n kube-system --type=json \
+  -p '[{"op":"replace","path":"/spec/ports/0/port","value":9090}]'
+```
 
 ## Как работает автообновление
 
@@ -44,7 +63,7 @@ git push master
 ```bash
 ./update.sh --status   # что видит GHCR и что применено
 ./update.sh            # проверить и обновить немедленно
-sudo ./bootstrap-k3s.sh # переустановить/применить манифесты и таймер заново
+sudo ./bootstrap-k3s.sh 9080    # переустановить/применить манифесты и таймер заново
 kubectl get all,ingress -n vacancy-scout
 kubectl logs -f deployment/vacancy-scout-backend -n vacancy-scout
 journalctl -u vacancy-scout-update.service -f   # лог автопроверки
