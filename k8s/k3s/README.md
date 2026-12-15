@@ -58,8 +58,8 @@ journalctl -u vacancy-scout-update.service -f   # лог автопроверк�
 | Secret `vacancy-secrets` | Пароль и адреса БД/Redis |
 | PVC 10Gi + StatefulSet + Service | PostgreSQL 16 (local-path) |
 | Deployment + Service | Redis 8 |
-| Deployment ×2 + Service | Backend Spring Boot (ghcr.io, порт 8080) |
-| Deployment ×2 + Service | Frontend Nginx с `${BACKEND_URL}` (ghcr.io, порт 80) |
+| Deployment ×1 + Service | Backend Spring Boot (ghcr.io, порт 8080) |
+| Deployment ×1 + Service | Frontend Nginx с `${BACKEND_URL}` (ghcr.io, порт 80) |
 | Ingress (Traefik) | `/api` → backend, `/` → frontend; без host — работает по IP сервера |
 
 Доступ: `http://<IP-сервера>/` и `http://<IP-сервера>/api/...`.

@@ -204,7 +204,7 @@ metadata:
     app.kubernetes.io/part-of: vacancy-scout
     app.kubernetes.io/component: backend
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: vacancy-scout-backend
@@ -311,7 +311,7 @@ metadata:
     app.kubernetes.io/part-of: vacancy-scout
     app.kubernetes.io/component: frontend
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: vacancy-scout-frontend
