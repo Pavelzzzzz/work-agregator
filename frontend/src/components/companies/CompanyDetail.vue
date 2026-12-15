@@ -44,6 +44,37 @@
         </a>
       </div>
     </div>
+
+    <div v-if="c" class="mt-6">
+      <h2 class="text-lg font-semibold text-gray-900 mb-3">
+        Vacancies
+        <span class="text-sm font-normal text-gray-500">({{ vStore.total }})</span>
+      </h2>
+      <div v-if="vStore.loading"><Spinner /></div>
+      <div v-else-if="vStore.error" class="text-red-600 text-sm p-4 bg-red-50 rounded-lg">
+        {{ vStore.error }}
+      </div>
+      <div v-else-if="!vStore.results.length" class="text-gray-400 text-sm text-center py-8">
+        No vacancies found for this company.
+      </div>
+      <div v-else class="space-y-3">
+        <VacancyCard
+          v-for="v in vStore.results"
+          :id="v.id"
+          :key="v.id"
+          :title="v.title || 'Untitled'"
+          :company-name="v.companyName || ''"
+          :employment-type="v.employmentType"
+          :remote="!v.location"
+          :skills="v.skills"
+          :location="v.location"
+          :salary-min="v.salaryMin"
+          :salary-max="v.salaryMax"
+          :salary-currency="v.salaryCurrency"
+          :posted-at="formatDate(v.postedAt)"
+        />
+      </div>
+    </div>
   </div>
 </template>
 
@@ -51,12 +82,15 @@
 import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useCompanyStore } from "@/stores/company";
+import { useVacancyStore } from "@/stores/vacancy";
 import Spinner from "@/components/common/Spinner.vue";
 import StatusBadge from "@/components/common/StatusBadge.vue";
+import VacancyCard from "@/components/vacancies/VacancyCard.vue";
 import { companyScanVariant } from "@/utils/company";
 
 const route = useRoute();
 const store = useCompanyStore();
+const vStore = useVacancyStore();
 const name = route.params.name as string;
 
 const c = computed(() => store.currentCompany);
@@ -69,5 +103,8 @@ function formatDate(d: string) {
   }
 }
 
-onMounted(() => store.fetchByName(name));
+onMounted(() => {
+  store.fetchByName(name);
+  vStore.search({ companyName: name, pageSize: 100 });
+});
 </script>
