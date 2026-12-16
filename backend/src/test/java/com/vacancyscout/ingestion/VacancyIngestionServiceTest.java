@@ -9,6 +9,7 @@ import com.vacancyscout.model.Company;
 import com.vacancyscout.repository.CompanyRepository;
 import com.vacancyscout.repository.VacancyRepository;
 import com.vacancyscout.stream.VacancyUpdateStream;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,7 +67,8 @@ class VacancyIngestionServiceTest {
         "<p>description</p>",
         "requirements",
         "responsibilities",
-        List.of("Java", "Spring"));
+        List.of("Java", "Spring"),
+        null);
   }
 
   @Test
@@ -193,7 +195,7 @@ class VacancyIngestionServiceTest {
             "666", "Mystery Dev", "https://rabota.by/vacancy/666", null, null, null, null);
     var detail =
         new RabotaByVacancyDetailFetcher.VacancyDetail(
-            "666", "Mystery Dev", null, null, null, null, null, null, null, null, List.of());
+            "666", "Mystery Dev", null, null, null, null, null, null, null, null, List.of(), null);
 
     when(rssSource.fetch("java")).thenReturn(Flux.just(item));
     when(rssSource.fetch("python")).thenReturn(Flux.empty());
@@ -255,5 +257,108 @@ class VacancyIngestionServiceTest {
     assertThat(event.eventType()).isEqualTo(EventType.NEW);
     assertThat(event.sourceName()).isEqualTo("rabota.by");
     assertThat(event.title()).isEqualTo("K8s Dev");
+  }
+
+  @Test
+  void scheduledIngestion_salaryUpToWithNbspGroups_parsedAsMax() {
+    // rabota.by formats thousands with NBSP: "до 4 200 Br" must not be split into "4".
+    var item =
+        new RabotaByRssSource.RssItem(
+            "901",
+            "Banker",
+            "https://rabota.by/vacancy/901",
+            "АСБ Беларусбанк",
+            "Минск",
+            "до\u00a04\u00a0200\u00a0Br",
+            LocalDateTime.of(2025, 7, 1, 10, 0));
+    var detail = sampleDetail("901", "Banker");
+
+    when(rssSource.fetch("java")).thenReturn(Flux.just(item));
+    when(rssSource.fetch("python")).thenReturn(Flux.empty());
+    when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "901"))
+        .thenReturn(Mono.just(false));
+    when(detailFetcher.fetch("https://rabota.by/vacancy/901")).thenReturn(Mono.just(detail));
+    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
+    when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
+
+    service.scheduledIngestion();
+
+    var captor = ArgumentCaptor.forClass(com.vacancyscout.model.Vacancy.class);
+    verify(vacancyRepository, timeout(5000).times(1)).insertVacancy(captor.capture());
+    var saved = captor.getValue();
+    assertThat(saved.salaryMin()).isNull();
+    assertThat(saved.salaryMax()).isEqualByComparingTo(new BigDecimal("4200"));
+    assertThat(saved.salaryCurrency()).isEqualTo("BYN");
+  }
+
+  @Test
+  void scheduledIngestion_salaryRangeWithNbspGroups_parsedAsMinMax() {
+    var item =
+        new RabotaByRssSource.RssItem(
+            "902",
+            "Dev",
+            "https://rabota.by/vacancy/902",
+            "Corp",
+            "Минск",
+            "от\u00a03\u00a0000\u00a0до\u00a03\u00a0500\u00a0Br",
+            LocalDateTime.of(2025, 7, 1, 10, 0));
+    var detail = sampleDetail("902", "Dev");
+
+    when(rssSource.fetch("java")).thenReturn(Flux.just(item));
+    when(rssSource.fetch("python")).thenReturn(Flux.empty());
+    when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "902"))
+        .thenReturn(Mono.just(false));
+    when(detailFetcher.fetch("https://rabota.by/vacancy/902")).thenReturn(Mono.just(detail));
+    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
+    when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
+
+    service.scheduledIngestion();
+
+    var captor = ArgumentCaptor.forClass(com.vacancyscout.model.Vacancy.class);
+    verify(vacancyRepository, timeout(5000).times(1)).insertVacancy(captor.capture());
+    var saved = captor.getValue();
+    assertThat(saved.salaryMin()).isEqualByComparingTo(new BigDecimal("3000"));
+    assertThat(saved.salaryMax()).isEqualByComparingTo(new BigDecimal("3500"));
+    assertThat(saved.salaryCurrency()).isEqualTo("BYN");
+  }
+
+  @Test
+  void scheduledIngestion_detailSalaryPreferredOverRssText() {
+    var item = sampleItem("903", "Dev", "Corp"); // RSS text says "3000 BYN"
+    var detail =
+        new RabotaByVacancyDetailFetcher.VacancyDetail(
+            "903",
+            "Dev",
+            "EPAM Systems",
+            "Минск",
+            "Беларусь",
+            "2025-07-01",
+            "FULLTIME",
+            "<p>description</p>",
+            "requirements",
+            "responsibilities",
+            List.of("Java"),
+            new RabotaByVacancyDetailFetcher.Salary(
+                new BigDecimal("1000"), new BigDecimal("2000"), "USD"));
+
+    when(rssSource.fetch("java")).thenReturn(Flux.just(item));
+    when(rssSource.fetch("python")).thenReturn(Flux.empty());
+    when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "903"))
+        .thenReturn(Mono.just(false));
+    when(detailFetcher.fetch("https://rabota.by/vacancy/903")).thenReturn(Mono.just(detail));
+    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.findByName(any())).thenReturn(Flux.empty());
+    when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
+
+    service.scheduledIngestion();
+
+    var captor = ArgumentCaptor.forClass(com.vacancyscout.model.Vacancy.class);
+    verify(vacancyRepository, timeout(5000).times(1)).insertVacancy(captor.capture());
+    var saved = captor.getValue();
+    assertThat(saved.salaryMin()).isEqualByComparingTo(new BigDecimal("1000"));
+    assertThat(saved.salaryMax()).isEqualByComparingTo(new BigDecimal("2000"));
+    assertThat(saved.salaryCurrency()).isEqualTo("USD");
   }
 }

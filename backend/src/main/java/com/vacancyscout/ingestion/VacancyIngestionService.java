@@ -30,13 +30,22 @@ public class VacancyIngestionService {
 
   private static final Logger LOG = LoggerFactory.getLogger(VacancyIngestionService.class);
   private static final String SOURCE_NAME = "rabota.by";
+
+  // rabota.by formats thousands with spaces/NBSP ("от 3 000 до 3 500 Br"), so a number may
+  // contain grouped digits separated by space-like characters.
+  private static final String NUM =
+      "\\d{1,3}(?:[ \\u00a0\\u2009\\u202f]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?";
+  private static final String CUR = "(BYN|USD|EUR|RUB|б\\.р\\.|\\$)";
   private static final Pattern SALARY_RANGE =
       Pattern.compile(
-          "(\\d+(?:[.,]\\d+)?)\\s*(?:-|–|до)\\s*(\\d+(?:[.,]\\d+)?)?\\s*(BYN|USD|EUR|RUB|б\\.р\\.)?",
+          "(" + NUM + ")\\s*(?:-|–|до)\\s*(" + NUM + ")\\s*(" + CUR + ")?",
           Pattern.CASE_INSENSITIVE);
+  private static final Pattern SALARY_MAX_ONLY =
+      Pattern.compile("до\\s*(" + NUM + ")\\s*(" + CUR + ")?", Pattern.CASE_INSENSITIVE);
+  private static final Pattern SALARY_MIN_ONLY =
+      Pattern.compile("от\\s*(" + NUM + ")\\s*(" + CUR + ")?", Pattern.CASE_INSENSITIVE);
   private static final Pattern SALARY_SINGLE =
-      Pattern.compile(
-          "(\\d+(?:[.,]\\d+)?)\\s*(BYN|USD|EUR|RUB|б\\.р\\.)?", Pattern.CASE_INSENSITIVE);
+      Pattern.compile("(" + NUM + ")\\s*(" + CUR + ")?", Pattern.CASE_INSENSITIVE);
   private static final DateTimeFormatter ISO_FORMAT = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
   private final RabotaByRssSource rssSource;
@@ -98,7 +107,8 @@ public class VacancyIngestionService {
                 null,
                 null,
                 null,
-                List.of()))
+                List.of(),
+                null))
         .flatMap(detail -> {
           var vacancy = mapToVacancy(item, detail);
           return ensureCompany(vacancy.companyName())
@@ -141,7 +151,8 @@ public class VacancyIngestionService {
   private Vacancy mapToVacancy(
       RabotaByRssSource.RssItem item, RabotaByVacancyDetailFetcher.VacancyDetail detail) {
     var now = LocalDateTime.now();
-    var salary = parseSalary(item.salaryRaw());
+    // The source page's structured baseSalary is more reliable than the RSS salary text.
+    var salary = detail.salary() != null ? detail.salary() : parseSalary(item.salaryRaw());
     var posted = parseDate(detail.datePosted() != null ? detail.datePosted() : item.postedAt());
     var empType = mapEmploymentType(detail.employmentType());
     var skills = detail.skills() != null ? detail.skills() : List.<String>of();
@@ -174,22 +185,35 @@ public class VacancyIngestionService {
         .build();
   }
 
-  private SalaryInfo parseSalary(String raw) {
+  private RabotaByVacancyDetailFetcher.Salary parseSalary(String raw) {
     if (!StringUtils.hasText(raw) || "не указан".equalsIgnoreCase(raw.trim())) {
       return null;
     }
-    var m = SALARY_RANGE.matcher(raw);
+    // Normalize exotic space separators (NBSP, thin spaces) to plain spaces so that
+    // \s-based patterns work uniformly.
+    var normalized = raw.replace('\u00a0', ' ').replace('\u2009', ' ').replace('\u202f', ' ');
+    var m = SALARY_RANGE.matcher(normalized);
     if (m.find()) {
       var min = parseDecimal(m.group(1));
       var max = parseDecimal(m.group(2));
       var cur = m.group(3);
-      return new SalaryInfo(min, max, normalizeCurrency(cur));
+      return new RabotaByVacancyDetailFetcher.Salary(min, max, normalizeCurrency(cur));
     }
-    m = SALARY_SINGLE.matcher(raw);
+    m = SALARY_MAX_ONLY.matcher(normalized);
+    if (m.find()) {
+      return new RabotaByVacancyDetailFetcher.Salary(
+          null, parseDecimal(m.group(1)), normalizeCurrency(m.group(2)));
+    }
+    m = SALARY_MIN_ONLY.matcher(normalized);
+    if (m.find()) {
+      return new RabotaByVacancyDetailFetcher.Salary(
+          parseDecimal(m.group(1)), null, normalizeCurrency(m.group(2)));
+    }
+    m = SALARY_SINGLE.matcher(normalized);
     if (m.find()) {
       var val = parseDecimal(m.group(1));
       var cur = m.group(2);
-      return new SalaryInfo(val, null, normalizeCurrency(cur));
+      return new RabotaByVacancyDetailFetcher.Salary(val, null, normalizeCurrency(cur));
     }
     return null;
   }
@@ -199,7 +223,8 @@ public class VacancyIngestionService {
       return null;
     }
     try {
-      return new BigDecimal(s.replace(",", "."));
+      // Drop thousands separators (space, NBSP, thin spaces) before parsing.
+      return new BigDecimal(s.replaceAll("[^0-9.,]", "").replace(",", "."));
     } catch (Exception e) {
       return null;
     }
@@ -211,7 +236,7 @@ public class VacancyIngestionService {
     }
     return switch (cur.toUpperCase(Locale.ROOT)) {
       case "RUB" -> "RUB";
-      case "USD" -> "USD";
+      case "USD", "$" -> "USD";
       case "EUR" -> "EUR";
       case "Б.Р." -> "BYN";
       default -> "BYN";
@@ -260,6 +285,4 @@ public class VacancyIngestionService {
     updateStream.publish(event);
     return Mono.empty();
   }
-
-  private record SalaryInfo(BigDecimal min, BigDecimal max, String currency) {}
 }

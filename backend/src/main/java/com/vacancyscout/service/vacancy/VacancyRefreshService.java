@@ -77,6 +77,7 @@ public class VacancyRefreshService {
   }
 
   private static Vacancy merge(Vacancy v, VacancyDetail d) {
+    var salary = d.salary();
     return Vacancy.builder()
         .id(v.id())
         .sourceId(v.sourceId())
@@ -87,9 +88,9 @@ public class VacancyRefreshService {
         .description(d.description() != null ? d.description() : "")
         .requirements(d.requirements() != null ? d.requirements() : "")
         .responsibilities(d.responsibilities() != null ? d.responsibilities() : "")
-        .salaryMin(v.salaryMin())
-        .salaryMax(v.salaryMax())
-        .salaryCurrency(v.salaryCurrency())
+        .salaryMin(salary != null ? salary.min() : v.salaryMin())
+        .salaryMax(salary != null ? salary.max() : v.salaryMax())
+        .salaryCurrency(salary != null ? salary.currency() : v.salaryCurrency())
         .location(text(d.locality(), v.location()))
         .employmentType(v.employmentType())
         .experienceRequired(v.experienceRequired())

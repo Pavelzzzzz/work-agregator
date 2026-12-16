@@ -3,6 +3,7 @@ package com.vacancyscout.ingestion;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -169,5 +170,66 @@ class RabotaByVacancyDetailFetcherTest {
     assertThat(detail).isNotNull();
     long javaCount = detail.skills().stream().filter(s -> s.equals("Java")).count();
     assertThat(javaCount).isEqualTo(1);
+  }
+
+  @Test
+  void parseHtml_baseSalaryMinMax_parsesBoth() {
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"baseSalary\":{\"@type\":\"MonetaryAmount\",\"currency\":\"BYN\","
+            + "\"value\":{\"@type\":\"QuantitativeValue\",\"minValue\":3000,\"maxValue\":4200}}}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail).isNotNull();
+    assertThat(detail.salary()).isNotNull();
+    assertThat(detail.salary().min()).isEqualByComparingTo(new BigDecimal("3000"));
+    assertThat(detail.salary().max()).isEqualByComparingTo(new BigDecimal("4200"));
+    assertThat(detail.salary().currency()).isEqualTo("BYN");
+  }
+
+  @Test
+  void parseHtml_baseSalaryMaxOnly_parsesMax() {
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"baseSalary\":{\"@type\":\"MonetaryAmount\",\"currency\":\"BYN\","
+            + "\"value\":{\"@type\":\"QuantitativeValue\",\"maxValue\":4200}}}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail.salary()).isNotNull();
+    assertThat(detail.salary().min()).isNull();
+    assertThat(detail.salary().max()).isEqualByComparingTo(new BigDecimal("4200"));
+  }
+
+  @Test
+  void parseHtml_baseSalaryPlainNumber_parsesBothBounds() {
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"baseSalary\":{\"@type\":\"MonetaryAmount\",\"currency\":\"USD\","
+            + "\"value\":2500}}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail.salary()).isNotNull();
+    assertThat(detail.salary().min()).isEqualByComparingTo(new BigDecimal("2500"));
+    assertThat(detail.salary().max()).isEqualByComparingTo(new BigDecimal("2500"));
+    assertThat(detail.salary().currency()).isEqualTo("USD");
+  }
+
+  @Test
+  void parseHtml_noBaseSalary_salaryNull() {
+    String jsonLd = "{\"@type\":\"JobPosting\",\"title\":\"Dev\"}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail).isNotNull();
+    assertThat(detail.salary()).isNull();
+  }
+
+  private static String wrap(String jsonLd) {
+    return "<html><head><script type=\"application/ld+json\">"
+        + jsonLd
+        + "</script></head><body></body></html>";
   }
 }

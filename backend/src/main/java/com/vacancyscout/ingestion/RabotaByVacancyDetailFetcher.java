@@ -1,6 +1,7 @@
 package com.vacancyscout.ingestion;
 
 import com.vacancyscout.config.WebClientSupport;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -137,7 +138,8 @@ public class RabotaByVacancyDetailFetcher {
           description,
           requirements.toString(),
           responsibilities.toString(),
-          skills);
+          skills,
+          parseSalary(root));
     } catch (Exception e) {
       LOG.error("Failed to parse JSON-LD", e);
       return null;
@@ -157,6 +159,57 @@ public class RabotaByVacancyDetailFetcher {
     return null;
   }
 
+  /**
+   * Parses the schema.org {@code baseSalary} block: {@code {"currency": "BYN", "value":
+   * {"minValue": ..., "maxValue": ...}}}. The value may also be a plain number, and baseSalary
+   * itself may be an array of such objects.
+   */
+  private Salary parseSalary(JsonNode root) {
+    var node = root == null ? null : root.get("baseSalary");
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    if (node.isArray()) {
+      for (var element : node) {
+        var salary = parseSalaryNode(element);
+        if (salary != null) {
+          return salary;
+        }
+      }
+      return null;
+    }
+    return parseSalaryNode(node);
+  }
+
+  private Salary parseSalaryNode(JsonNode node) {
+    if (node == null || !node.isObject()) {
+      return null;
+    }
+    var currency = path(node, "currency");
+    var value = node.get("value");
+    if (value == null || value.isNull()) {
+      return null;
+    }
+    if (value.isNumber()) {
+      var amount = new BigDecimal(value.asText());
+      return new Salary(amount, amount, currency != null ? currency : "BYN");
+    }
+    if (value.isObject()) {
+      var minNode = value.get("minValue");
+      var maxNode = value.get("maxValue");
+      var min = minNode != null && minNode.isNumber() ? new BigDecimal(minNode.asText()) : null;
+      var max = maxNode != null && maxNode.isNumber() ? new BigDecimal(maxNode.asText()) : null;
+      if (min == null && max == null) {
+        return null;
+      }
+      return new Salary(min, max, currency != null ? currency : "BYN");
+    }
+    return null;
+  }
+
+  /** Salary parsed from the source page's structured data (schema.org baseSalary). */
+  public record Salary(BigDecimal min, BigDecimal max, String currency) {}
+
   public record VacancyDetail(
       String id,
       String title,
@@ -168,5 +221,6 @@ public class RabotaByVacancyDetailFetcher {
       String description,
       String requirements,
       String responsibilities,
-      List<String> skills) {}
+      List<String> skills,
+      Salary salary) {}
 }

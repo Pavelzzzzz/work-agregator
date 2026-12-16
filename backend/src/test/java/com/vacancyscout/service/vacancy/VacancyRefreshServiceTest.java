@@ -12,6 +12,7 @@ import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher.DetailFetchResult
 import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher.VacancyDetail;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.repository.VacancyRepository;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -114,6 +115,57 @@ class VacancyRefreshServiceTest {
     verify(fetcher, never()).fetchWithStatus(any());
   }
 
+  @Test
+  void refresh_detailSalaryOverridesStoredValues() {
+    var vacancy =
+        Vacancy.builder()
+            .id(UUID.randomUUID())
+            .sourceId("1")
+            .sourceName("rabota.by")
+            .title("Old title")
+            .companyName("EPAM Systems")
+            .description("")
+            .requirements("")
+            .responsibilities("")
+            .skills(List.of())
+            .location("Минск")
+            .url("https://rabota.by/vacancy/1")
+            .isActive(true)
+            .salaryMin(BigDecimal.valueOf(1))
+            .salaryMax(BigDecimal.valueOf(4))
+            .salaryCurrency("BYN")
+            .build();
+    when(fetcher.fetchWithStatus("https://rabota.by/vacancy/1"))
+        .thenReturn(
+            Mono.just(
+                new DetailFetchResult(
+                    new VacancyDetail(
+                        "1",
+                        "New title",
+                        "EPAM Systems",
+                        "Минск",
+                        "Беларусь",
+                        "2026-11-21",
+                        "FULLTIME",
+                        "new description",
+                        "new requirements",
+                        "new responsibilities",
+                        List.of("Java"),
+                        new RabotaByVacancyDetailFetcher.Salary(
+                            BigDecimal.valueOf(3000), BigDecimal.valueOf(4200), "BYN")),
+                    false)));
+
+    var outcome = service.refresh(vacancy).block();
+
+    assertEquals(VacancyRefreshService.Outcome.UPDATED, outcome);
+    ArgumentCaptor<Vacancy> captor = ArgumentCaptor.forClass(Vacancy.class);
+    verify(vacancyRepository).updateDetails(captor.capture());
+    var updated = captor.getValue();
+    assertEquals(0, updated.salaryMin().compareTo(BigDecimal.valueOf(3000)));
+    assertEquals(0, updated.salaryMax().compareTo(BigDecimal.valueOf(4200)));
+    assertEquals("BYN", updated.salaryCurrency());
+  }
+
   private static Vacancy vacancy() {
     return Vacancy.builder()
         .id(UUID.randomUUID())
@@ -143,6 +195,7 @@ class VacancyRefreshServiceTest {
         "new description",
         "new requirements",
         "new responsibilities",
-        List.of("Java"));
+        List.of("Java"),
+        null);
   }
 }
