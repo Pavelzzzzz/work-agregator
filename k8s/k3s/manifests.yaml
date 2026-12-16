@@ -264,6 +264,13 @@ spec:
                 secretKeyRef:
                   name: vacancy-secrets
                   key: redis-port
+            # LM Studio (генерация сопроводительных писем): адрес машины,
+            # где запущен LM Studio (порт 1234, должен слушать 0.0.0.0).
+            # Если IP dev-машины сменится — поправьте здесь и примените заново.
+            - name: LMSTUDIO_BASE_URL
+              value: "http://192.168.1.76:1234/v1"
+            - name: LMSTUDIO_MODEL
+              value: "qwen/qwen4-35b-a3b"
           resources:
             requests:
               cpu: "200m"
