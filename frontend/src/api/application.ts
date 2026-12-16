@@ -1,9 +1,11 @@
-import apiClient from "./client";
+import apiClient, { AI_TIMEOUT_MS } from "./client";
 import type { ApplicationView, ApplicationHistory } from "@/types/application";
 
 export const applicationApi = {
   generate(vacancyId: string, resumeId: string): Promise<ApplicationView> {
-    return apiClient.post("/applications/generate", { vacancyId, resumeId }).then((r) => r.data);
+    return apiClient
+      .post("/applications/generate", { vacancyId, resumeId }, { timeout: AI_TIMEOUT_MS })
+      .then((r) => r.data);
   },
 
   list(): Promise<ApplicationView[]> {

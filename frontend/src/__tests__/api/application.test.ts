@@ -6,9 +6,10 @@ vi.mock("@/api/client", () => ({
     post: vi.fn(),
     delete: vi.fn(),
   },
+  AI_TIMEOUT_MS: 180000,
 }));
 
-import apiClient from "@/api/client";
+import apiClient, { AI_TIMEOUT_MS } from "@/api/client";
 import { resumeApi } from "@/api/resume";
 import { applicationApi } from "@/api/application";
 
@@ -62,10 +63,11 @@ describe("applicationApi", () => {
     mockedPost.mockResolvedValueOnce({ data: application });
 
     await expect(applicationApi.generate("v1", "r1")).resolves.toEqual(application);
-    expect(mockedPost).toHaveBeenCalledWith("/applications/generate", {
-      vacancyId: "v1",
-      resumeId: "r1",
-    });
+    expect(mockedPost).toHaveBeenCalledWith(
+      "/applications/generate",
+      { vacancyId: "v1", resumeId: "r1" },
+      { timeout: AI_TIMEOUT_MS },
+    );
   });
 
   it("list fetches /applications", async () => {
