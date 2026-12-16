@@ -12,7 +12,6 @@ import com.vacancyscout.service.company.CompanyService;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
 import org.springframework.http.MediaType;
@@ -28,14 +27,14 @@ public class CompanyControllerTest {
 
   @Test
   void list_shouldReturnOk() {
-    Mockito.when(companyService.list(anyInt(), anyInt()))
+    when(companyService.list(anyInt(), anyInt()))
         .thenReturn(Mono.just(new SearchResponse<>(0L, List.of(), 0, 20)));
     webTestClient.get().uri("/api/companies").exchange().expectStatus().isOk();
   }
 
   @Test
   void list_shouldDefaultPagination() {
-    Mockito.when(companyService.list(0, 20))
+    when(companyService.list(0, 20))
         .thenReturn(Mono.just(new SearchResponse<>(0L, List.of(), 0, 20)));
     webTestClient.get().uri("/api/companies").exchange().expectStatus().isOk();
     verify(companyService).list(0, 20);
@@ -52,7 +51,7 @@ public class CompanyControllerTest {
             .description("A great company")
             .isActive(true)
             .build();
-    Mockito.when(companyService.list(2, 10))
+    when(companyService.list(2, 10))
         .thenReturn(Mono.just(new SearchResponse<>(35L, List.of(company), 2, 10)));
 
     webTestClient

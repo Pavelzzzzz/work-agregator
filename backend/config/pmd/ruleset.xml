@@ -13,6 +13,10 @@
         <exclude name="AccessorMethodGeneration"/>
         <exclude name="ArrayIsStoredDirectly"/>
         <exclude name="MethodReturnsInternalArray"/>
+        <!-- Unit-test assertion style rules: too noisy for idiomatic JUnit/Mockito tests -->
+        <exclude name="UnitTestContainsTooManyAsserts"/>
+        <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
+        <exclude name="UnitTestShouldIncludeAssert"/>
     </rule>
 
     <rule ref="category/java/errorprone.xml">
@@ -63,6 +67,8 @@
         <exclude name="BooleanGetMethodName"/>
         <exclude name="UseExplicitTypes"/>
         <exclude name="ShortMethodName"/>
+        <!-- Tests legitimately use several static imports (Mockito/JUnit) -->
+        <exclude name="TooManyStaticImports"/>
     </rule>
 
     <rule ref="category/java/design.xml">

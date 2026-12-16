@@ -154,9 +154,7 @@ class VacancySearchServiceIntegrationTest extends AbstractIntegrationTest {
 
     assertThat(response.total()).isEqualTo(2);
     assertThat(response.results()).hasSize(2);
-    assertThat(response.results())
-        .extracting(Vacancy::sourceName)
-        .allMatch(s -> "RABOTA_BY".equals(s));
+    assertThat(response.results()).extracting(Vacancy::sourceName).allMatch("RABOTA_BY"::equals);
   }
 
   @Test

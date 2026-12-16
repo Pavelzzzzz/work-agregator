@@ -168,7 +168,7 @@ class RabotaByVacancyDetailFetcherTest {
     var detail = fetcher.parseHtml(html);
 
     assertThat(detail).isNotNull();
-    long javaCount = detail.skills().stream().filter(s -> s.equals("Java")).count();
+    long javaCount = detail.skills().stream().filter("Java"::equals).count();
     assertThat(javaCount).isEqualTo(1);
   }
 

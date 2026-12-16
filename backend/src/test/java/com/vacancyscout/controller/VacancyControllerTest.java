@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,7 +28,7 @@ public class VacancyControllerTest {
 
   @Test
   void search_withoutResults_returnsEmptyResponse() {
-    Mockito.when(searchService.search(any()))
+    when(searchService.search(any()))
         .thenReturn(Mono.just(new SearchResponse<>(0L, List.of(), 0, 20)));
     webTestClient
         .get()

@@ -155,9 +155,6 @@ pmd {
 tasks.named("pmdMain") {
     dependsOn(tasks.named("checkstyleMain"))
 }
-tasks.named("pmdTest") {
-    enabled = false
-}
 
 // Make check depend on all lint tasks
 tasks.named("check") {
