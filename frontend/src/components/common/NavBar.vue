@@ -10,6 +10,9 @@
         <router-link to="/companies" class="hover:text-blue-400 transition-colors">
           Companies
         </router-link>
+        <router-link to="/applications" class="hover:text-blue-400 transition-colors">
+          Applications
+        </router-link>
       </div>
     </div>
   </nav>

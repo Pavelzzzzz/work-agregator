@@ -4,6 +4,7 @@ import VacancyList from "@/components/vacancies/VacancyList.vue";
 import VacancyDetail from "@/components/vacancies/VacancyDetail.vue";
 import CompanyList from "@/components/companies/CompanyList.vue";
 import CompanyDetail from "@/components/companies/CompanyDetail.vue";
+import Applications from "@/components/applications/Applications.vue";
 
 const routes = [
   { path: "/", name: "dashboard", component: Dashboard },
@@ -11,6 +12,7 @@ const routes = [
   { path: "/vacancies/:id", name: "vacancy-detail", component: VacancyDetail },
   { path: "/companies", name: "companies", component: CompanyList },
   { path: "/companies/:name", name: "company-detail", component: CompanyDetail },
+  { path: "/applications", name: "applications", component: Applications },
 ];
 
 const router = createRouter({ history: createWebHistory(), routes });

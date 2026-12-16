@@ -46,9 +46,15 @@ describe("NavBar", () => {
     expect(links.some((l) => l.text().includes("Companies"))).toBe(true);
   });
 
-  it("renders 4 router-links total (brand + 3 nav links)", async () => {
+  it("renders Applications link", async () => {
     const wrapper = await mountNavBar();
     const links = wrapper.findAll("a");
-    expect(links).toHaveLength(4);
+    expect(links.some((l) => l.text().includes("Applications"))).toBe(true);
+  });
+
+  it("renders 5 router-links total (brand + 4 nav links)", async () => {
+    const wrapper = await mountNavBar();
+    const links = wrapper.findAll("a");
+    expect(links).toHaveLength(5);
   });
 });
