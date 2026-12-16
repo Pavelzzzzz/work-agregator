@@ -46,6 +46,8 @@ it-vacancy-aggregator/
 │   │   ├── controller/          # REST API endpoints
 │   │   │   ├── VacancyController.java
 │   │   │   ├── CompanyController.java
+│   │   │   ├── ResumeController.java
+│   │   │   ├── ApplicationController.java
 │   │   │   └── VacancyUpdatesController.java  # SSE
 │   │   ├── ingestion/           # Rabota.by RSS + JSON‑LD парсинг
 │   │   │   ├── RabotaByRssSource.java
@@ -124,6 +126,27 @@ it-vacancy-aggregator/
 
 Список компаний возвращает тот же формат `{total, results, page, pageSize}`,
 сортировка по `name` (ascending).
+
+### Резюме
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/resumes` | Загрузка резюме (multipart, поле `file`, только PDF; 422 при нечитаемом PDF) |
+| GET | `/api/resumes` | Список загруженных резюме |
+| GET | `/api/resumes/{id}` | Резюме по UUID |
+| DELETE | `/api/resumes/{id}` | Удалить резюме |
+
+### Отклики и сопроводительные письма
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/applications/generate` | Сгенерировать сопроводительное письмо `{vacancyId, resumeId}` (требует LM Studio) |
+| GET | `/api/applications` | Список откликов текущего пользователя |
+| GET | `/api/applications/{id}` | Отклик по UUID |
+| POST | `/api/applications/{id}/sent` | Пометить отклик как отправленный (DRAFT → SENT) |
+| GET | `/api/applications/{id}/history` | История версий письма (перегенерация создаёт новую версию) |
+
+Генерация письма выполняется локальной моделью LM Studio (настройки — env
+`LMSTUDIO_BASE_URL`, `LMSTUDIO_MODEL`, по умолчанию `http://localhost:1234/v1`
+и `qwen/qwen4-35b-a3b`).
 
 ## База данных (Liquibase миграции)
 
@@ -291,7 +314,7 @@ WebClient, имеют давний `updated_at` и попадают в выбо�
 
 ## Планируемые функции
 
-- [ ] AI-генерация сопроводительных писем (LM Studio Qwen)
-- [ ] Загрузка и парсинг резюме (PDF)
-- [ ] Отправка откликов (email, копирование, PDF)
+- [x] AI-генерация сопроводительных писем (LM Studio Qwen) — см. раздел «Отклики и сопроводительные письма»
+- [x] Загрузка и парсинг резюме (PDF)
+- [x] Отправка откликов (email, копирование, PDF)
 - [ ] Аутентификация (JWT/OAuth2)
