@@ -211,6 +211,11 @@ class VacancySearchServiceIntegrationTest extends AbstractIntegrationTest {
     assertThat(response.results())
         .extracting(Vacancy::location)
         .allMatch(loc -> loc.contains("Minsk"));
+
+    // Case-insensitive match: lowercase query still finds the located vacancies.
+    SearchFilters lowerCase =
+        new SearchFilters(null, null, null, null, null, null, null, null, "minsk", null, 0, 20);
+    assertThat(searchService.search(lowerCase).block().total()).isEqualTo(2);
   }
 
   @Test

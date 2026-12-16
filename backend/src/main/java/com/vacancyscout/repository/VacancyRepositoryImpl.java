@@ -196,7 +196,7 @@ public class VacancyRepositoryImpl implements VacancyRepositoryCustom {
       c = c.and(Criteria.where("companyName").like("%" + f.companyName() + "%"));
     }
     if (isNotBlank(f.location())) {
-      c = c.and(Criteria.where("location").like("%" + f.location() + "%"));
+      c = c.and(Criteria.where("location").like("%" + f.location() + "%").ignoreCase(true));
     }
     if (f.remoteOnly() != null && f.remoteOnly()) {
       c = c.and(Criteria.where("location").isNull());

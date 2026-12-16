@@ -9,6 +9,13 @@
         @keyup.enter="doSearch"
       />
       <input
+        v-model="filters.location"
+        type="text"
+        placeholder="Region / city"
+        class="w-48 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        @keyup.enter="doSearch"
+      />
+      <input
         v-model="filters.skillsText"
         type="text"
         placeholder="Skills (comma separated)"
@@ -89,6 +96,7 @@ const filters = reactive({
   minSalary: undefined as number | undefined,
   maxSalary: undefined as number | undefined,
   skillsText: "",
+  location: "",
 });
 
 function doSearch() {
@@ -99,6 +107,7 @@ function doSearch() {
 
   store.search({
     query: query.value || undefined,
+    location: filters.location.trim() || undefined,
     employmentType: filters.employmentType || undefined,
     remoteOnly: filters.remoteOnly || undefined,
     minSalary: filters.minSalary || undefined,
