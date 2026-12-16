@@ -48,6 +48,12 @@ rabota:
     queries: java,python,javascript,frontend,backend,devops,qa,data scientist,golang,kotlin,swift,flutter,react,vue,angular,php,scala,rust,typescript,product manager,business analyst,system administrator,network engineer,security,designer,machine learning
     fetch-interval-ms: 3600000
 
+# Vocabulary for skill extraction from vacancy descriptions.
+# Entry format: "Term" (matched and recorded as-is) or "Canonical=alias"
+# (alias is matched in text but recorded under the canonical name).
+ingestion:
+  skills: "Java,Python,JavaScript,TypeScript,SQL,React,Angular,Vue,Spring,Docker,Kubernetes,AWS,Azure,GCP,Git,Linux,PostgreSQL,MongoDB,Redis,Kafka,Node.js=Nodejs,Go=Golang,Rust,C++,C#,PHP,Ruby,Scala,Kotlin,Swift,Flutter,Terraform,Ansible,Jenkins,CI/CD,Machine Learning,Deep Learning,NLP,TensorFlow,PyTorch,Hadoop,Spark,NoSQL,REST=RESTful,GraphQL,UX,UI,Figma,Agile,Scrum"
+
 ai:
   lmstudio:
     base-url: ${LMSTUDIO_BASE_URL:http://localhost:1234/v1}

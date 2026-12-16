@@ -23,9 +23,11 @@ public class RabotaByVacancyDetailFetcher {
 
   private final WebClient webClient;
   private final ObjectMapper objectMapper;
+  private final SkillExtractor skillExtractor;
 
-  public RabotaByVacancyDetailFetcher(ObjectMapper objectMapper) {
+  public RabotaByVacancyDetailFetcher(ObjectMapper objectMapper, SkillExtractor skillExtractor) {
     this.objectMapper = objectMapper;
+    this.skillExtractor = skillExtractor;
     this.webClient =
         WebClient.builder()
             .exchangeStrategies(WebClientSupport.exchangeStrategies())
@@ -110,21 +112,7 @@ public class RabotaByVacancyDetailFetcher {
           }
         }
 
-        var skillM =
-            Pattern.compile(
-                    "(?:Java|Python|JavaScript|TypeScript|SQL|React|Angular|Vue|Spring|Docker"
-                        + "|Kubernetes|AWS|Azure|GCP|Git|Linux|PostgreSQL|MongoDB|Redis|Kafka"
-                        + "|Node\\.?js|Go|Rust|C\\+\\+|C#|PHP|Ruby|Scala|Kotlin|Swift|Flutter"
-                        + "|Terraform|Ansible|Jenkins|CI/CD|Machine Learning|Deep Learning|NLP"
-                        + "|TensorFlow|PyTorch|Hadoop|Spark|NoSQL|REST|GraphQL|UX|UI|Figma|Agile|Scrum)",
-                    Pattern.CASE_INSENSITIVE)
-                .matcher(description);
-        while (skillM.find()) {
-          var skill = skillM.group().trim();
-          if (!skills.contains(skill)) {
-            skills.add(skill);
-          }
-        }
+        skills.addAll(skillExtractor.extract(description));
       }
 
       return new VacancyDetail(

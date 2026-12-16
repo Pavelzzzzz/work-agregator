@@ -13,11 +13,13 @@ import tools.jackson.databind.ObjectMapper;
 
 class RabotaByVacancyDetailFetcherTest {
 
+  private static final String TEST_SKILLS = "Java,Python,React,Docker,Kubernetes,Spring,PostgreSQL";
+
   private RabotaByVacancyDetailFetcher fetcher;
 
   @BeforeEach
   void setUp() {
-    fetcher = new RabotaByVacancyDetailFetcher(new ObjectMapper());
+    fetcher = new RabotaByVacancyDetailFetcher(new ObjectMapper(), new SkillExtractor(TEST_SKILLS));
   }
 
   @Test
