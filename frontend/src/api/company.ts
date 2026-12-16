@@ -3,9 +3,7 @@ import type { Company, CompanySearchResponse } from "@/types/company";
 
 export const companyApi = {
   list(page = 0, pageSize = 20): Promise<CompanySearchResponse> {
-    return apiClient
-      .get("/companies", { params: { page, pageSize } })
-      .then((r) => r.data);
+    return apiClient.get("/companies", { params: { page, pageSize } }).then((r) => r.data);
   },
 
   getById(id: string): Promise<Company> {

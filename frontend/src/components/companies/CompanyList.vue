@@ -40,10 +40,7 @@
         </div>
       </router-link>
     </div>
-    <div
-      v-if="store.total > 0"
-      class="flex items-center justify-between mt-6 text-sm"
-    >
+    <div v-if="store.total > 0" class="flex items-center justify-between mt-6 text-sm">
       <div class="text-gray-500">
         Showing {{ store.page * store.pageSize + 1 }}&ndash;{{
           Math.min(store.total, (store.page + 1) * store.pageSize)
