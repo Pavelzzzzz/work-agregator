@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.vacancyscout.dto.SearchFilters;
 import com.vacancyscout.dto.SearchResponse;
+import com.vacancyscout.dto.SkillFacet;
 import com.vacancyscout.service.VacancySearchService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -159,5 +160,39 @@ public class VacancyControllerTest {
         .exchange()
         .expectStatus()
         .isNotFound();
+  }
+
+  @Test
+  void skills_returnsFacets() {
+    when(searchService.skills())
+        .thenReturn(Mono.just(List.of(new SkillFacet("Go", 193), new SkillFacet("Git", 87))));
+
+    webTestClient
+        .get()
+        .uri("/api/vacancies/skills")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$[0].name")
+        .isEqualTo("Go")
+        .jsonPath("$[0].count")
+        .isEqualTo(193)
+        .jsonPath("$[1].name")
+        .isEqualTo("Git");
+  }
+
+  @Test
+  void skills_whenEmpty_returnsEmptyList() {
+    when(searchService.skills()).thenReturn(Mono.just(List.of()));
+
+    webTestClient
+        .get()
+        .uri("/api/vacancies/skills")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .json("[]");
   }
 }

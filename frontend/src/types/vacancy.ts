@@ -37,6 +37,11 @@ export interface SearchFilters {
   pageSize?: number;
 }
 
+export interface SkillFacet {
+  name: string;
+  count: number;
+}
+
 export interface SearchResponse {
   total: number;
   results: Vacancy[];

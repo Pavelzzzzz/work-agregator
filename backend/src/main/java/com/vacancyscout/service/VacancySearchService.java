@@ -2,8 +2,10 @@ package com.vacancyscout.service;
 
 import com.vacancyscout.dto.SearchFilters;
 import com.vacancyscout.dto.SearchResponse;
+import com.vacancyscout.dto.SkillFacet;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.repository.VacancyRepository;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -30,5 +32,9 @@ public class VacancySearchService {
 
   public Mono<Vacancy> findById(UUID id) {
     return vacancyRepository.findById(id);
+  }
+
+  public Mono<List<SkillFacet>> skills() {
+    return vacancyRepository.distinctSkills();
   }
 }

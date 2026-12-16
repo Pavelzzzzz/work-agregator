@@ -1,11 +1,17 @@
 package com.vacancyscout.repository;
 
 import com.vacancyscout.dto.SearchFilters;
+import com.vacancyscout.dto.SkillFacet;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.model.VacancyTranslation;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.data.relational.core.query.Criteria;
@@ -52,6 +58,20 @@ public class VacancyRepositoryImpl implements VacancyRepositoryCustom {
         .all()
         .filter(v -> matchesSkills(v, filters.skills()))
         .count();
+  }
+
+  @Override
+  public Mono<List<SkillFacet>> distinctSkills() {
+    var query = Query.query(Criteria.where("isActive").is(true));
+    return entityTemplate
+        .select(Vacancy.class)
+        .matching(query)
+        .all()
+        .map(v -> (v.skills() != null ? v.skills() : List.<String>of()))
+        .flatMapIterable(skills -> skills)
+        .filter(skill -> skill != null && !skill.isBlank())
+        .collectList()
+        .map(VacancyRepositoryImpl::aggregateSkills);
   }
 
   @Override
@@ -171,12 +191,33 @@ public class VacancyRepositoryImpl implements VacancyRepositoryCustom {
     if (v.skills() == null || v.skills().isEmpty()) {
       return false;
     }
-    for (String s : skills) {
-      if (v.skills().contains(s)) {
-        return true;
-      }
-    }
-    return false;
+    return skills.stream()
+        .anyMatch(s ->
+            s != null
+                && v.skills().stream()
+                    .anyMatch(existing -> existing != null && existing.equalsIgnoreCase(s)));
+  }
+
+  private static List<SkillFacet> aggregateSkills(List<String> allSkills) {
+    Map<String, Map<String, Long>> variantsByKey =
+        allSkills.stream()
+            .collect(
+                Collectors.groupingBy(
+                    skill -> skill.toLowerCase(Locale.ROOT),
+                    Collectors.groupingBy(Function.identity(), Collectors.counting())));
+    return variantsByKey.values().stream()
+        .map(variants -> {
+          long count = variants.values().stream().mapToLong(Long::longValue).sum();
+          String display =
+              variants.entrySet().stream()
+                  .max(Map.Entry.comparingByValue())
+                  .map(Map.Entry::getKey)
+                  .orElse("");
+          return new SkillFacet(display, count);
+        })
+        .sorted(
+            Comparator.comparingLong(SkillFacet::count).reversed().thenComparing(SkillFacet::name))
+        .toList();
   }
 
   private static Criteria buildCriteria(SearchFilters f) {

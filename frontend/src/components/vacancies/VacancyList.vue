@@ -15,12 +15,12 @@
         class="w-48 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         @keyup.enter="doSearch"
       />
-      <input
-        v-model="filters.skillsText"
-        type="text"
-        placeholder="Skills (comma separated)"
-        class="w-48 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-      />
+      <select v-model="filters.skill" class="w-48 border rounded-lg px-3 py-2 text-sm">
+        <option value="">All skills</option>
+        <option v-for="s in store.skillOptions" :key="s.name" :value="s.name">
+          {{ s.name }} ({{ s.count }})
+        </option>
+      </select>
       <input
         v-model="filters.minSalary"
         type="number"
@@ -88,23 +88,21 @@ import Spinner from "@/components/common/Spinner.vue";
 const store = useVacancyStore();
 const query = ref("");
 
-onMounted(() => doSearch());
+onMounted(() => {
+  store.loadSkillOptions();
+  doSearch();
+});
 
 const filters = reactive({
   employmentType: "",
   remoteOnly: false,
   minSalary: undefined as number | undefined,
   maxSalary: undefined as number | undefined,
-  skillsText: "",
+  skill: "",
   location: "",
 });
 
 function doSearch() {
-  const skills = filters.skillsText
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
   store.search({
     query: query.value || undefined,
     location: filters.location.trim() || undefined,
@@ -112,7 +110,7 @@ function doSearch() {
     remoteOnly: filters.remoteOnly || undefined,
     minSalary: filters.minSalary || undefined,
     maxSalary: filters.maxSalary || undefined,
-    skills: skills.length ? skills : undefined,
+    skills: filters.skill ? [filters.skill] : undefined,
   });
 }
 

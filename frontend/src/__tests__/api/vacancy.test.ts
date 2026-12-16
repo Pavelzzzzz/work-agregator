@@ -100,6 +100,21 @@ describe("vacancyApi", () => {
     });
   });
 
+  describe("skills", () => {
+    it("requests /vacancies/skills and returns facets", async () => {
+      const facets = [
+        { name: "Go", count: 193 },
+        { name: "Git", count: 87 },
+      ];
+      mockedGet.mockResolvedValueOnce({ data: facets });
+
+      const result = await vacancyApi.skills();
+
+      expect(mockedGet).toHaveBeenCalledWith("/vacancies/skills");
+      expect(result).toEqual(facets);
+    });
+  });
+
   describe("subscribeUpdates", () => {
     it("creates EventSource and calls onEvent with parsed data", () => {
       const mockClose = vi.fn();

@@ -2,6 +2,7 @@ package com.vacancyscout.controller;
 
 import com.vacancyscout.dto.SearchFilters;
 import com.vacancyscout.dto.SearchResponse;
+import com.vacancyscout.dto.SkillFacet;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.service.VacancySearchService;
 import java.math.BigDecimal;
@@ -28,6 +29,11 @@ public class VacancyController {
         .findById(id)
         .switchIfEmpty(
             Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Vacancy not found")));
+  }
+
+  @GetMapping("/skills")
+  public Mono<List<SkillFacet>> skills() {
+    return searchService.skills();
   }
 
   @GetMapping("/search")

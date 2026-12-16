@@ -4,6 +4,7 @@ import { setActivePinia, createPinia } from "pinia";
 vi.mock("@/api/vacancy", () => ({
   vacancyApi: {
     search: vi.fn(),
+    skills: vi.fn(),
     subscribeUpdates: vi.fn(),
   },
 }));
@@ -12,6 +13,7 @@ import { useVacancyStore } from "@/stores/vacancy";
 import { vacancyApi } from "@/api/vacancy";
 
 const mockedSearch = vi.mocked(vacancyApi.search);
+const mockedSkills = vi.mocked(vacancyApi.skills);
 const mockedSubscribeUpdates = vi.mocked(vacancyApi.subscribeUpdates);
 
 describe("vacancy store", () => {
@@ -79,6 +81,26 @@ describe("vacancy store", () => {
       });
       await store.search({});
       expect(store.error).toBeNull();
+    });
+  });
+
+  describe("loadSkillOptions", () => {
+    it("loads skill options on success", async () => {
+      mockedSkills.mockResolvedValueOnce([{ name: "Go", count: 3 }]);
+
+      const store = useVacancyStore();
+      await store.loadSkillOptions();
+
+      expect(store.skillOptions).toEqual([{ name: "Go", count: 3 }]);
+    });
+
+    it("resets options on failure", async () => {
+      mockedSkills.mockRejectedValueOnce(new Error("Network error"));
+
+      const store = useVacancyStore();
+      await store.loadSkillOptions();
+
+      expect(store.skillOptions).toEqual([]);
     });
   });
 

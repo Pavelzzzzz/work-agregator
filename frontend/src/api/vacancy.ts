@@ -1,5 +1,11 @@
 import apiClient from "./client";
-import type { SearchFilters, SearchResponse, VacancyUpdateEvent, Vacancy } from "@/types/vacancy";
+import type {
+  SearchFilters,
+  SearchResponse,
+  SkillFacet,
+  VacancyUpdateEvent,
+  Vacancy,
+} from "@/types/vacancy";
 
 export const vacancyApi = {
   getById(id: string): Promise<Vacancy> {
@@ -23,6 +29,10 @@ export const vacancyApi = {
     if (filters.page) params.page = filters.page;
     if (filters.pageSize) params.pageSize = filters.pageSize;
     return apiClient.get("/vacancies/search", { params }).then((r) => r.data);
+  },
+
+  skills(): Promise<SkillFacet[]> {
+    return apiClient.get("/vacancies/skills").then((r) => r.data);
   },
 
   subscribeUpdates(onEvent: (event: VacancyUpdateEvent) => void): () => void {

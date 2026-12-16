@@ -1,10 +1,12 @@
 package com.vacancyscout.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 
 import com.vacancyscout.AbstractIntegrationTest;
 import com.vacancyscout.dto.SearchFilters;
 import com.vacancyscout.dto.SearchResponse;
+import com.vacancyscout.dto.SkillFacet;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.model.VacancyTranslation;
 import com.vacancyscout.repository.VacancyRepository;
@@ -321,6 +323,45 @@ class VacancySearchServiceIntegrationTest extends AbstractIntegrationTest {
     assertThat(response.total()).isEqualTo(1);
     assertThat(response.results()).hasSize(1);
     assertThat(response.results().get(0).title()).isEqualTo("Dev 1");
+  }
+
+  @Test
+  void search_bySkills_isCaseInsensitive() {
+    persist(
+        aVacancy("Dev 1", "Company A", "SRC")
+            .employmentType("FULL_TIME")
+            .skills(List.of("Java", "Spring")));
+
+    SearchFilters filters =
+        new SearchFilters(
+            null, null, null, null, null, null, List.of("sPrInG"), null, null, null, 0, 20);
+
+    SearchResponse<Vacancy> response = searchService.search(filters).block();
+
+    assertThat(response.total()).isEqualTo(1);
+    assertThat(response.results()).hasSize(1);
+    assertThat(response.results().get(0).title()).isEqualTo("Dev 1");
+  }
+
+  @Test
+  void distinctSkills_mergesCaseVariants_sortedByCount() {
+    persist(
+        aVacancy("Dev 1", "Company A", "SRC")
+            .employmentType("FULL_TIME")
+            .skills(List.of("Go", "git")));
+    persist(
+        aVacancy("Dev 2", "Company B", "SRC")
+            .employmentType("FULL_TIME")
+            .skills(List.of("go", "Git", "Rust")));
+    persist(
+        aVacancy("Dev 3", "Company C", "SRC").employmentType("FULL_TIME").skills(List.of("GO")));
+
+    List<SkillFacet> facets = searchService.skills().block();
+
+    assertThat(facets).isNotNull();
+    assertThat(facets)
+        .extracting(SkillFacet::name, SkillFacet::count)
+        .containsExactlyInAnyOrder(tuple("Go", 3L), tuple("git", 2L), tuple("Rust", 1L));
   }
 
   @Test

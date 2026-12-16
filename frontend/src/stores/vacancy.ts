@@ -1,7 +1,13 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { vacancyApi } from "@/api/vacancy";
-import type { Vacancy, SearchFilters, SearchResponse, VacancyUpdateEvent } from "@/types/vacancy";
+import type {
+  Vacancy,
+  SearchFilters,
+  SearchResponse,
+  SkillFacet,
+  VacancyUpdateEvent,
+} from "@/types/vacancy";
 
 export const useVacancyStore = defineStore("vacancy", () => {
   const results = ref<Vacancy[]>([]);
@@ -12,6 +18,7 @@ export const useVacancyStore = defineStore("vacancy", () => {
   const error = ref<string | null>(null);
   const currentVacancy = ref<Vacancy | null>(null);
   const events = ref<VacancyUpdateEvent[]>([]);
+  const skillOptions = ref<SkillFacet[]>([]);
   let unsubscribe: (() => void) | null = null;
 
   async function search(filters: SearchFilters) {
@@ -43,6 +50,14 @@ export const useVacancyStore = defineStore("vacancy", () => {
     }
   }
 
+  async function loadSkillOptions() {
+    try {
+      skillOptions.value = await vacancyApi.skills();
+    } catch {
+      skillOptions.value = [];
+    }
+  }
+
   function subscribe() {
     if (unsubscribe) return;
     unsubscribe = vacancyApi.subscribeUpdates((evt) => {
@@ -67,8 +82,10 @@ export const useVacancyStore = defineStore("vacancy", () => {
     error,
     currentVacancy,
     events,
+    skillOptions,
     search,
     fetchById,
+    loadSkillOptions,
     subscribe,
     unsubscribeUpdates,
   };
