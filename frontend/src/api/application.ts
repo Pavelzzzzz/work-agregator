@@ -21,4 +21,8 @@ export const applicationApi = {
   history(id: string): Promise<ApplicationHistory[]> {
     return apiClient.get(`/applications/${id}/history`).then((r) => r.data);
   },
+
+  remove(id: string): Promise<void> {
+    return apiClient.delete(`/applications/${id}`).then((r) => r.data);
+  },
 };

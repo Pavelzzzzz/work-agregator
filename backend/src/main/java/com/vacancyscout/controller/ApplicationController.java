@@ -9,6 +9,7 @@ import com.vacancyscout.service.ai.CoverLetterService;
 import com.vacancyscout.service.application.ApplicationService;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,5 +69,10 @@ public class ApplicationController {
   @GetMapping("/{id}/history")
   public Flux<ApplicationHistory> history(@PathVariable UUID id) {
     return applicationService.history(id);
+  }
+
+  @DeleteMapping("/{id}")
+  public Mono<Void> delete(@PathVariable UUID id) {
+    return applicationService.delete(DefaultUser.ID, id);
   }
 }

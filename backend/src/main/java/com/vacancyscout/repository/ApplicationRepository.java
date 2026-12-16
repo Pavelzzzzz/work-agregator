@@ -15,4 +15,6 @@ public interface ApplicationRepository
   Mono<Application> findByIdAndUserId(UUID id, UUID userId);
 
   Mono<Application> findFirstByUserIdAndVacancyIdOrderByCreatedAtDesc(UUID userId, UUID vacancyId);
+
+  Mono<Void> deleteByIdAndUserId(UUID id, UUID userId);
 }

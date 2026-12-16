@@ -25,16 +25,18 @@ import reactor.core.publisher.Mono;
 class ApplicationServiceTest {
 
   private ApplicationRepository applicationRepository;
+  private ApplicationHistoryRepository applicationHistoryRepository;
   private VacancyRepository vacancyRepository;
   private ApplicationService service;
 
   @BeforeEach
   void setUp() {
     applicationRepository = mock(ApplicationRepository.class);
+    applicationHistoryRepository = mock(ApplicationHistoryRepository.class);
     vacancyRepository = mock(VacancyRepository.class);
     service =
         new ApplicationService(
-            applicationRepository, mock(ApplicationHistoryRepository.class), vacancyRepository);
+            applicationRepository, applicationHistoryRepository, vacancyRepository);
   }
 
   private Application application(UUID vacancyId) {
@@ -112,5 +114,30 @@ class ApplicationServiceTest {
     when(applicationRepository.markSent(eq(id), any())).thenReturn(Mono.just(false));
 
     assertThrows(ResponseStatusException.class, () -> service.markSent(DefaultUser.ID, id).block());
+  }
+
+  @Test
+  void delete_existingApplication_removesHistoryAndApplication() {
+    Application application = application(UUID.randomUUID());
+    when(applicationRepository.findByIdAndUserId(application.id(), DefaultUser.ID))
+        .thenReturn(Mono.just(application));
+    when(applicationHistoryRepository.deleteByApplicationId(application.id()))
+        .thenReturn(Mono.empty());
+    when(applicationRepository.deleteByIdAndUserId(application.id(), DefaultUser.ID))
+        .thenReturn(Mono.empty());
+
+    service.delete(DefaultUser.ID, application.id()).block();
+
+    verify(applicationHistoryRepository).deleteByApplicationId(application.id());
+    verify(applicationRepository).deleteByIdAndUserId(application.id(), DefaultUser.ID);
+  }
+
+  @Test
+  void delete_missingApplication_throws404() {
+    UUID id = UUID.randomUUID();
+    when(applicationRepository.findByIdAndUserId(eq(id), eq(DefaultUser.ID)))
+        .thenReturn(Mono.empty());
+
+    assertThrows(ResponseStatusException.class, () -> service.delete(DefaultUser.ID, id).block());
   }
 }

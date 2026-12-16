@@ -99,4 +99,12 @@ describe("applicationApi", () => {
     await expect(applicationApi.history("a1")).resolves.toEqual(history);
     expect(mockedGet).toHaveBeenCalledWith("/applications/a1/history");
   });
+
+  it("remove deletes /applications/:id", async () => {
+    mockedDelete.mockResolvedValueOnce({});
+
+    await applicationApi.remove("a1");
+
+    expect(mockedDelete).toHaveBeenCalledWith("/applications/a1");
+  });
 });

@@ -9,6 +9,7 @@ vi.mock("@/api/application", () => ({
     list: vi.fn(),
     getById: vi.fn(),
     markSent: vi.fn(),
+    remove: vi.fn(),
     history: vi.fn(),
   },
 }));
@@ -27,6 +28,7 @@ import { resumeApi } from "@/api/resume";
 
 const mockedList = vi.mocked(applicationApi.list);
 const mockMarkSent = vi.mocked(applicationApi.markSent);
+const mockRemove = vi.mocked(applicationApi.remove);
 const mockHistory = vi.mocked(applicationApi.history);
 const mockResumeList = vi.mocked(resumeApi.list);
 
@@ -102,6 +104,24 @@ describe("Applications page", () => {
     expect(mockMarkSent).toHaveBeenCalledWith("a1");
     expect(wrapper.text()).toContain("SENT");
     expect(wrapper.findAll("button").filter((b) => b.text() === "Mark as sent")).toHaveLength(0);
+  });
+
+  it("deletes an application when the delete button is clicked", async () => {
+    mockedList.mockResolvedValue([
+      { id: "a1", vacancyTitle: "Java Dev", status: "DRAFT" },
+      { id: "a2", vacancyTitle: "Go Dev", status: "SENT" },
+    ] as any);
+    mockRemove.mockResolvedValue(undefined as any);
+
+    const wrapper = await mountPage();
+    const deleteButtons = wrapper.findAll("button").filter((b) => b.text() === "Delete");
+    expect(deleteButtons).toHaveLength(2);
+    await deleteButtons[0]!.trigger("click");
+    await flushPromises();
+
+    expect(mockRemove).toHaveBeenCalledWith("a1");
+    expect(wrapper.text()).toContain("Go Dev");
+    expect(wrapper.findAll("button").filter((b) => b.text() === "Delete")).toHaveLength(1);
   });
 
   it("toggles cover-letter history", async () => {

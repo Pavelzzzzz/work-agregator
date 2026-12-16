@@ -2,6 +2,7 @@ package com.vacancyscout.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.vacancyscout.config.DefaultUser;
@@ -16,9 +17,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -122,5 +125,29 @@ public class ApplicationControllerTest {
         .expectBody()
         .jsonPath("$.status")
         .isEqualTo("SENT");
+  }
+
+  @Test
+  void delete_existingApplication_returns204OrEmpty() {
+    UUID id = UUID.randomUUID();
+    when(applicationService.delete(DefaultUser.ID, id)).thenReturn(Mono.empty());
+
+    webTestClient
+        .delete()
+        .uri("/api/applications/{id}", id)
+        .exchange()
+        .expectStatus()
+        .is2xxSuccessful();
+
+    verify(applicationService).delete(DefaultUser.ID, id);
+  }
+
+  @Test
+  void delete_missingApplication_returns404() {
+    UUID id = UUID.randomUUID();
+    when(applicationService.delete(DefaultUser.ID, id))
+        .thenReturn(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));
+
+    webTestClient.delete().uri("/api/applications/{id}", id).exchange().expectStatus().isNotFound();
   }
 }

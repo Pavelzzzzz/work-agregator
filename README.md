@@ -142,6 +142,7 @@ it-vacancy-aggregator/
 | GET | `/api/applications` | Список откликов текущего пользователя |
 | GET | `/api/applications/{id}` | Отклик по UUID |
 | POST | `/api/applications/{id}/sent` | Пометить отклик как отправленный (DRAFT → SENT) |
+| DELETE | `/api/applications/{id}` | Удалить отклик вместе с историей версий письма |
 | GET | `/api/applications/{id}/history` | История версий письма (перегенерация создаёт новую версию) |
 
 Генерация письма выполняется локальной моделью LM Studio (настройки — env

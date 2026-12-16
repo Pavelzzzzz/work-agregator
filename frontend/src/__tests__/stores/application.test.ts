@@ -7,6 +7,7 @@ vi.mock("@/api/application", () => ({
     list: vi.fn(),
     getById: vi.fn(),
     markSent: vi.fn(),
+    remove: vi.fn(),
     history: vi.fn(),
   },
 }));
@@ -26,6 +27,7 @@ import { resumeApi } from "@/api/resume";
 const mockedList = vi.mocked(applicationApi.list);
 const mockGenerate = vi.mocked(applicationApi.generate);
 const mockMarkSent = vi.mocked(applicationApi.markSent);
+const mockRemove = vi.mocked(applicationApi.remove);
 const mockHistory = vi.mocked(applicationApi.history);
 const mockResumeList = vi.mocked(resumeApi.list);
 const mockResumeUpload = vi.mocked(resumeApi.upload);
@@ -188,6 +190,33 @@ describe("application store", () => {
       await store.markSent("a1");
 
       expect(store.error).toBe("nope");
+    });
+  });
+
+  describe("deleteApplication", () => {
+    it("removes the application from the list", async () => {
+      mockedList.mockResolvedValueOnce([
+        { id: "a1", status: "DRAFT" },
+        { id: "a2", status: "SENT" },
+      ] as any);
+      mockRemove.mockResolvedValueOnce(undefined as any);
+
+      const store = useApplicationStore();
+      await store.loadApplications();
+      await store.deleteApplication("a1");
+
+      expect(mockRemove).toHaveBeenCalledWith("a1");
+      expect(store.applications).toEqual([{ id: "a2", status: "SENT" }]);
+      expect(store.error).toBeNull();
+    });
+
+    it("sets error on failure", async () => {
+      mockRemove.mockRejectedValueOnce(new Error("gone"));
+
+      const store = useApplicationStore();
+      await store.deleteApplication("a1");
+
+      expect(store.error).toBe("gone");
     });
   });
 

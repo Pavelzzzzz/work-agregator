@@ -59,6 +59,18 @@ public class ApplicationService {
     return applicationHistoryRepository.findByApplicationIdOrderByVersionDesc(applicationId);
   }
 
+  /** Deletes the application together with its cover-letter history (no DB cascade). */
+  public Mono<Void> delete(UUID userId, UUID id) {
+    return applicationRepository
+        .findByIdAndUserId(id, userId)
+        .switchIfEmpty(
+            Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found")))
+        .flatMap(application ->
+            applicationHistoryRepository
+                .deleteByApplicationId(id)
+                .then(applicationRepository.deleteByIdAndUserId(id, userId)));
+  }
+
   private Mono<ApplicationView> toView(Application application) {
     return vacancyRepository
         .findById(application.vacancyId())

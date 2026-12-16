@@ -12,4 +12,6 @@ public interface ApplicationHistoryRepository extends R2dbcRepository<Applicatio
   Flux<ApplicationHistory> findByApplicationIdOrderByVersionDesc(UUID applicationId);
 
   Mono<ApplicationHistory> findFirstByApplicationIdOrderByVersionDesc(UUID applicationId);
+
+  Mono<Void> deleteByApplicationId(UUID applicationId);
 }

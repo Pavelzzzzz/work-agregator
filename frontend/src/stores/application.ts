@@ -81,6 +81,15 @@ export const useApplicationStore = defineStore("application", () => {
     }
   }
 
+  async function deleteApplication(id: string) {
+    try {
+      await applicationApi.remove(id);
+      applications.value = applications.value.filter((a) => a.id !== id);
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : "Failed to delete application";
+    }
+  }
+
   async function loadHistory(applicationId: string) {
     try {
       history.value = await applicationApi.history(applicationId);
@@ -107,6 +116,7 @@ export const useApplicationStore = defineStore("application", () => {
     loadApplications,
     generate,
     markSent,
+    deleteApplication,
     loadHistory,
     clearHistory,
   };
