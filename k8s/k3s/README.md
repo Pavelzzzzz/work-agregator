@@ -54,6 +54,7 @@ git push master
              └─ docker build + push → ghcr.io/pavelzzzzz/work-agregator-{backend,frontend}:latest
 
 сервер, каждые 5 минут (systemd-таймер → update.sh):
+  скачать свежий manifests.yaml из репозитория → kubectl apply -f (идемпотентно)
   curl digest тега :latest у GHCR
     → отличается от аннотации vacancy-scout/last-digest на Deployment?
     → да: kubectl set image ...@sha256:<digest> → rollout status → запись аннотации
@@ -61,6 +62,16 @@ git push master
 
 Новая версия применяется сама в течение ~5 минут после зелёного CI.
 Образы закрепляются по digest: откат — `kubectl rollout undo deployment/<name> -n vacancy-scout`.
+
+**Манифесты:** `update.sh` при каждом запуске скачивает `manifests.yaml` из
+`master` репозитория и применяет его — репозиторий является единственным
+источником истины. Ручные правки локальной копии на сервере будут перезаписаны
+при следующей проверке: чтобы поменять env, порты и т.п., правьте
+`k8s/k3s/manifests.yaml` в репозитории (или временно отключите таймер).
+`kubectl apply` идемпотентен: без изменений в манифесте поды не мигают.
+
+Чтобы обновить остальные файлы на сервере (`update.sh`, `bootstrap-k3s.sh`),
+повторите команду установки одной строкой — она скачивает всю папку из master.
 
 ## LM Studio (генерация сопроводительных писем)
 
