@@ -90,17 +90,40 @@ it-vacancy-aggregator/
 ### Вакансии
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/vacancies/search` | Поиск вакансий (q, language, source, employmentType, skills, companyName, location, remoteOnly, page, pageSize) |
+| GET | `/api/vacancies/search` | Поиск вакансий (фильтры и пагинация — см. ниже) |
+| GET | `/api/vacancies/{id}` | Вакансия по UUID (404, если не найдена) |
+| GET | `/api/vacancies/skills` | Фасет навыков: список `{name, count}` для фильтра |
 | GET | `/api/vacancies/updates?since=` | SSE stream обновлений вакансий |
+
+Параметры `GET /api/vacancies/search` (все опциональны):
+
+| Параметр | Тип | Описание |
+|----------|-----|----------|
+| `q` | string | Полнотекстовый поиск по заголовку/описанию |
+| `language` | string | Язык вакансии (ru/en/by) |
+| `source` | string | Источник (RABOTA_BY) |
+| `employmentType` | string | Тип занятости (FULL_TIME и т.п.) |
+| `minSalary` / `maxSalary` | decimal | Фильтр по зарплате |
+| `skills` | list | Фильтр по навыкам, case-insensitive (`?skills=Java&skills=SQL`) |
+| `companyName` | string | Фильтр по компании |
+| `location` | string | Регион/локация, case-insensitive |
+| `remoteOnly` | boolean | Только удалённая работа |
+| `page` / `pageSize` | int | Пагинация, по умолчанию `0` / `20` |
+
+Ответ — `{"total": N, "results": [...], "page": 0, "pageSize": 20}`.
 
 ### Компании
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/companies` | Список активных компаний |
+| GET | `/api/companies` | Список активных компаний, пагинация `page`/`pageSize` (по умолчанию `0`/`20`) |
+| GET | `/api/companies/by-name?name=` | Компания по точному названию (404, если не найдена) |
 | GET | `/api/companies/{id}` | Детали компании |
 | POST | `/api/companies` | Создать компанию |
 | PUT | `/api/companies/{id}` | Обновить компанию |
 | DELETE | `/api/companies/{id}` | Удалить компанию |
+
+Список компаний возвращает тот же формат `{total, results, page, pageSize}`,
+сортировка по `name` (ascending).
 
 ## База данных (Liquibase миграции)
 
