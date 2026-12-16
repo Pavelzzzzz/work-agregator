@@ -345,6 +345,8 @@ class VacancySearchServiceIntegrationTest extends AbstractIntegrationTest {
 
   @Test
   void distinctSkills_mergesCaseVariants_sortedByCount() {
+    // Each case group has a single dominating variant, so the expected display
+    // name does not depend on the (unordered) DB row order.
     persist(
         aVacancy("Dev 1", "Company A", "SRC")
             .employmentType("FULL_TIME")
@@ -354,14 +356,16 @@ class VacancySearchServiceIntegrationTest extends AbstractIntegrationTest {
             .employmentType("FULL_TIME")
             .skills(List.of("go", "Git", "Rust")));
     persist(
-        aVacancy("Dev 3", "Company C", "SRC").employmentType("FULL_TIME").skills(List.of("GO")));
+        aVacancy("Dev 3", "Company C", "SRC")
+            .employmentType("FULL_TIME")
+            .skills(List.of("GO", "Go", "Git")));
 
     List<SkillFacet> facets = searchService.skills().block();
 
     assertThat(facets).isNotNull();
     assertThat(facets)
         .extracting(SkillFacet::name, SkillFacet::count)
-        .containsExactlyInAnyOrder(tuple("Go", 3L), tuple("git", 2L), tuple("Rust", 1L));
+        .containsExactlyInAnyOrder(tuple("Go", 4L), tuple("Git", 3L), tuple("Rust", 1L));
   }
 
   @Test

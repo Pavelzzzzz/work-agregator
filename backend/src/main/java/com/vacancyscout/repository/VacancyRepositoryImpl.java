@@ -210,7 +210,9 @@ public class VacancyRepositoryImpl implements VacancyRepositoryCustom {
           long count = variants.values().stream().mapToLong(Long::longValue).sum();
           String display =
               variants.entrySet().stream()
-                  .max(Map.Entry.comparingByValue())
+                  .max(
+                      Comparator.comparingLong((Map.Entry<String, Long> e) -> e.getValue())
+                          .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
                   .map(Map.Entry::getKey)
                   .orElse("");
           return new SkillFacet(display, count);
