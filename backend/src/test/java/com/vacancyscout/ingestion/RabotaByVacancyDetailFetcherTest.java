@@ -218,6 +218,21 @@ class RabotaByVacancyDetailFetcherTest {
   }
 
   @Test
+  void parseHtml_baseSalaryQuantitativeValueWrapper_parsesNestedValue() {
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"baseSalary\":{\"@type\":\"MonetaryAmount\",\"currency\":\"BYN\","
+            + "\"value\":{\"@type\":\"QuantitativeValue\",\"value\":1860,\"unitText\":\"MONTH\"}}}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail.salary()).isNotNull();
+    assertThat(detail.salary().min()).isEqualByComparingTo(new BigDecimal("1860"));
+    assertThat(detail.salary().max()).isEqualByComparingTo(new BigDecimal("1860"));
+    assertThat(detail.salary().currency()).isEqualTo("BYN");
+  }
+
+  @Test
   void parseHtml_noBaseSalary_salaryNull() {
     String jsonLd = "{\"@type\":\"JobPosting\",\"title\":\"Dev\"}";
 

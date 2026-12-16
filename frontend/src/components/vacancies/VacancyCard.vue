@@ -47,7 +47,10 @@ const salary = computed(() => {
   if (salaryMin == null && salaryMax == null) return null;
   const fmt = (v: number) => v.toLocaleString();
   const cur = salaryCurrency || "";
-  if (salaryMin != null && salaryMax != null) return `${fmt(salaryMin)}–${fmt(salaryMax)} ${cur}`;
+  if (salaryMin != null && salaryMax != null) {
+    if (salaryMin === salaryMax) return `${fmt(salaryMin)} ${cur}`;
+    return `${fmt(salaryMin)}–${fmt(salaryMax)} ${cur}`;
+  }
   if (salaryMin != null) return `from ${fmt(salaryMin)} ${cur}`;
   return `up to ${fmt(salaryMax!)} ${cur}`;
 });

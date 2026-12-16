@@ -161,7 +161,8 @@ public class RabotaByVacancyDetailFetcher {
 
   /**
    * Parses the schema.org {@code baseSalary} block: {@code {"currency": "BYN", "value":
-   * {"minValue": ..., "maxValue": ...}}}. The value may also be a plain number, and baseSalary
+   * {"minValue": ..., "maxValue": ...}}}. The value may also be a plain number or a {@code
+   * QuantitativeValue} wrapper nesting the amount in a further {@code value} field, and baseSalary
    * itself may be an array of such objects.
    */
   private Salary parseSalary(JsonNode root) {
@@ -186,26 +187,40 @@ public class RabotaByVacancyDetailFetcher {
       return null;
     }
     var currency = path(node, "currency");
-    var value = node.get("value");
-    if (value == null || value.isNull()) {
+    var range = parseSalaryRange(node.get("value"), 0);
+    if (range == null) {
+      return null;
+    }
+    return new Salary(range.min(), range.max(), currency != null ? currency : "BYN");
+  }
+
+  /**
+   * Resolves a schema.org salary value into a (min, max) pair. The node may be a plain number, a
+   * {@code {minValue, maxValue}} object, or an object (e.g. QuantitativeValue) that wraps the
+   * actual amount in a nested {@code value} field.
+   */
+  private static Range parseSalaryRange(JsonNode value, int depth) {
+    if (value == null || value.isNull() || depth > 3) {
       return null;
     }
     if (value.isNumber()) {
       var amount = new BigDecimal(value.asText());
-      return new Salary(amount, amount, currency != null ? currency : "BYN");
+      return new Range(amount, amount);
     }
     if (value.isObject()) {
       var minNode = value.get("minValue");
       var maxNode = value.get("maxValue");
       var min = minNode != null && minNode.isNumber() ? new BigDecimal(minNode.asText()) : null;
       var max = maxNode != null && maxNode.isNumber() ? new BigDecimal(maxNode.asText()) : null;
-      if (min == null && max == null) {
-        return null;
+      if (min != null || max != null) {
+        return new Range(min, max);
       }
-      return new Salary(min, max, currency != null ? currency : "BYN");
+      return parseSalaryRange(value.get("value"), depth + 1);
     }
     return null;
   }
+
+  private record Range(BigDecimal min, BigDecimal max) {}
 
   /** Salary parsed from the source page's structured data (schema.org baseSalary). */
   public record Salary(BigDecimal min, BigDecimal max, String currency) {}
