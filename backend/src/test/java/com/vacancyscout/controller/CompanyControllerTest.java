@@ -1,11 +1,15 @@
 package com.vacancyscout.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.vacancyscout.dto.SearchResponse;
 import com.vacancyscout.model.Company;
 import com.vacancyscout.service.company.CompanyService;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -14,7 +18,6 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @WebFluxTest(controllers = CompanyController.class)
@@ -25,8 +28,56 @@ public class CompanyControllerTest {
 
   @Test
   void list_shouldReturnOk() {
-    Mockito.when(companyService.listAll()).thenReturn(Flux.empty());
+    Mockito.when(companyService.list(anyInt(), anyInt()))
+        .thenReturn(Mono.just(new SearchResponse<>(0L, List.of(), 0, 20)));
     webTestClient.get().uri("/api/companies").exchange().expectStatus().isOk();
+  }
+
+  @Test
+  void list_shouldDefaultPagination() {
+    Mockito.when(companyService.list(0, 20))
+        .thenReturn(Mono.just(new SearchResponse<>(0L, List.of(), 0, 20)));
+    webTestClient.get().uri("/api/companies").exchange().expectStatus().isOk();
+    verify(companyService).list(0, 20);
+  }
+
+  @Test
+  void list_shouldHonourPageParams() {
+    Company company =
+        Company.builder()
+            .id(UUID.randomUUID())
+            .name("Acme Corp")
+            .careersUrl("https://acme.com/careers")
+            .websiteUrl("https://acme.com")
+            .description("A great company")
+            .isActive(true)
+            .build();
+    Mockito.when(companyService.list(2, 10))
+        .thenReturn(Mono.just(new SearchResponse<>(35L, List.of(company), 2, 10)));
+
+    webTestClient
+        .get()
+        .uri(uriBuilder ->
+            uriBuilder
+                .path("/api/companies")
+                .queryParam("page", 2)
+                .queryParam("pageSize", 10)
+                .build())
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.total")
+        .isEqualTo(35)
+        .jsonPath("$.page")
+        .isEqualTo(2)
+        .jsonPath("$.pageSize")
+        .isEqualTo(10)
+        .jsonPath("$.results.length()")
+        .isEqualTo(1)
+        .jsonPath("$.results[0].name")
+        .isEqualTo("Acme Corp");
+    verify(companyService).list(2, 10);
   }
 
   @Test

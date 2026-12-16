@@ -1,10 +1,13 @@
 package com.vacancyscout.service.company;
 
+import com.vacancyscout.dto.SearchResponse;
 import com.vacancyscout.model.Company;
 import com.vacancyscout.repository.CompanyRepository;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Service
@@ -15,8 +18,12 @@ public class CompanyService {
     this.companyRepository = companyRepository;
   }
 
-  public Flux<Company> listAll() {
-    return companyRepository.findAllByIsActiveTrue();
+  public Mono<SearchResponse<Company>> list(int page, int pageSize) {
+    var pageable = PageRequest.of(page, pageSize, Sort.by("name").ascending());
+    Mono<Long> count = companyRepository.countByIsActiveTrue();
+    Mono<List<Company>> results = companyRepository.findAllByIsActiveTrue(pageable).collectList();
+    return Mono.zip(count, results)
+        .map(tuple -> new SearchResponse<>(tuple.getT1(), tuple.getT2(), page, pageSize));
   }
 
   public Mono<Company> getById(UUID id) {

@@ -11,3 +11,10 @@ export interface Company {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface CompanySearchResponse {
+  total: number;
+  results: Company[];
+  page: number;
+  pageSize: number;
+}

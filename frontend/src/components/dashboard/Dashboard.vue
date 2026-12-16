@@ -80,7 +80,7 @@ import { companyScanVariant } from "@/utils/company";
 const companyStore = useCompanyStore();
 const vacancyStore = useVacancyStore();
 
-const companyCount = computed(() => companyStore.companies.length);
+const companyCount = computed(() => companyStore.total);
 const vacancyCount = computed(() => vacancyStore.total);
 const eventCount = computed(() => vacancyStore.events.length);
 

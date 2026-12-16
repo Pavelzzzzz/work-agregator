@@ -1,12 +1,12 @@
 package com.vacancyscout.controller;
 
+import com.vacancyscout.dto.SearchResponse;
 import com.vacancyscout.model.Company;
 import com.vacancyscout.service.company.CompanyService;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @RestController
@@ -19,8 +19,12 @@ public class CompanyController {
   }
 
   @GetMapping
-  public Flux<Company> list() {
-    return companyService.listAll();
+  public Mono<SearchResponse<Company>> list(
+      @RequestParam(required = false) Integer page,
+      @RequestParam(required = false) Integer pageSize) {
+    int resolvedPage = page != null ? page : 0;
+    int resolvedPageSize = pageSize != null ? pageSize : 20;
+    return companyService.list(resolvedPage, resolvedPageSize);
   }
 
   @GetMapping("/by-name")

@@ -40,6 +40,33 @@
         </div>
       </router-link>
     </div>
+    <div
+      v-if="store.total > 0"
+      class="flex items-center justify-between mt-6 text-sm"
+    >
+      <div class="text-gray-500">
+        Showing {{ store.page * store.pageSize + 1 }}&ndash;{{
+          Math.min(store.total, (store.page + 1) * store.pageSize)
+        }}
+        of {{ store.total }}
+      </div>
+      <div class="flex gap-2">
+        <button
+          class="border rounded-lg px-4 py-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+          :disabled="store.page === 0"
+          @click="goToPage(store.page - 1)"
+        >
+          &larr; Previous
+        </button>
+        <button
+          class="border rounded-lg px-4 py-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+          :disabled="(store.page + 1) * store.pageSize >= store.total"
+          @click="goToPage(store.page + 1)"
+        >
+          Next &rarr;
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -52,4 +79,8 @@ import { companyScanVariant } from "@/utils/company";
 
 const store = useCompanyStore();
 onMounted(() => store.fetchAll());
+
+function goToPage(newPage: number) {
+  store.fetchAll(newPage, store.pageSize);
+}
 </script>

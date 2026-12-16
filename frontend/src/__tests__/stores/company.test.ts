@@ -24,7 +24,12 @@ describe("company store", () => {
         { id: "1", name: "Acme" },
         { id: "2", name: "Globex" },
       ];
-      mockedList.mockResolvedValueOnce(companies as any);
+      mockedList.mockResolvedValueOnce({
+        total: 174,
+        results: companies,
+        page: 0,
+        pageSize: 20,
+      } as any);
 
       const store = useCompanyStore();
       expect(store.loading).toBe(false);
@@ -35,8 +40,27 @@ describe("company store", () => {
       await promise;
 
       expect(store.companies).toEqual(companies);
+      expect(store.total).toBe(174);
+      expect(store.page).toBe(0);
+      expect(store.pageSize).toBe(20);
       expect(store.loading).toBe(false);
       expect(store.error).toBeNull();
+    });
+
+    it("passes page and pageSize to the API", async () => {
+      mockedList.mockResolvedValueOnce({
+        total: 174,
+        results: [{ id: "1", name: "Acme" }],
+        page: 2,
+        pageSize: 5,
+      } as any);
+
+      const store = useCompanyStore();
+      await store.fetchAll(2, 5);
+
+      expect(mockedList).toHaveBeenCalledWith(2, 5);
+      expect(store.page).toBe(2);
+      expect(store.pageSize).toBe(5);
     });
 
     it("sets error message on failure", async () => {
@@ -65,7 +89,12 @@ describe("company store", () => {
       await store.fetchAll();
       expect(store.error).toBe("fail");
 
-      mockedList.mockResolvedValueOnce([{ id: "1", name: "A" }] as any);
+      mockedList.mockResolvedValueOnce({
+        total: 1,
+        results: [{ id: "1", name: "A" }],
+        page: 0,
+        pageSize: 20,
+      } as any);
       await store.fetchAll();
       expect(store.error).toBeNull();
     });

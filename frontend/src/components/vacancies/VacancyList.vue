@@ -5,7 +5,7 @@
         v-model="query"
         type="text"
         placeholder="Search vacancies..."
-        class="flex-1 min-w-[200px] border rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        class="flex-1 min-w-50 border rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         @keyup.enter="doSearch"
       />
       <input

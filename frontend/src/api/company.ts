@@ -1,9 +1,11 @@
 import apiClient from "./client";
-import type { Company } from "@/types/company";
+import type { Company, CompanySearchResponse } from "@/types/company";
 
 export const companyApi = {
-  list(): Promise<Company[]> {
-    return apiClient.get("/companies").then((r) => r.data);
+  list(page = 0, pageSize = 20): Promise<CompanySearchResponse> {
+    return apiClient
+      .get("/companies", { params: { page, pageSize } })
+      .then((r) => r.data);
   },
 
   getById(id: string): Promise<Company> {
