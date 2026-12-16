@@ -48,5 +48,16 @@ rabota:
     queries: java,python,javascript,frontend,backend,devops,qa,data scientist,golang,kotlin,swift,flutter,react,vue,angular,php,scala,rust,typescript,product manager,business analyst,system administrator,network engineer,security,designer,machine learning
     fetch-interval-ms: 3600000
 
+ai:
+  lmstudio:
+    base-url: ${LMSTUDIO_BASE_URL:http://localhost:1234/v1}
+    model: ${LMSTUDIO_MODEL:qwen/qwen4-35b-a3b}
+    temperature: ${LMSTUDIO_TEMPERATURE:0.7}
+    max-tokens: ${LMSTUDIO_MAX_TOKENS:1024}
+    timeout-ms: ${LMSTUDIO_TIMEOUT_MS:120000}
+
+resume:
+  storage-dir: ${RESUME_STORAGE_DIR:./data/resumes}
+
 server:
   port: 8080

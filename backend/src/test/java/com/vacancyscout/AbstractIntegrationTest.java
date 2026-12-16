@@ -15,7 +15,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 public abstract class AbstractIntegrationTest {
 
   @Container
-  private static final PostgreSQLContainer<?> postgres =
+  private static final PostgreSQLContainer<?> POSTGRES =
       new PostgreSQLContainer<>("postgres:16")
           .withDatabaseName("vacancy_scout_test")
           .withUsername("test")
@@ -25,14 +25,14 @@ public abstract class AbstractIntegrationTest {
   static void configureProperties(DynamicPropertyRegistry registry) {
     registry.add(
         "spring.r2dbc.url",
-        () -> postgres.getJdbcUrl().replace("jdbc:postgresql://", "r2dbc:postgresql://"));
-    registry.add("spring.r2dbc.username", postgres::getUsername);
-    registry.add("spring.r2dbc.password", postgres::getPassword);
-    registry.add("spring.datasource.url", postgres::getJdbcUrl);
-    registry.add("spring.datasource.username", postgres::getUsername);
-    registry.add("spring.datasource.password", postgres::getPassword);
-    registry.add("spring.liquibase.url", postgres::getJdbcUrl);
-    registry.add("spring.liquibase.user", postgres::getUsername);
-    registry.add("spring.liquibase.password", postgres::getPassword);
+        () -> POSTGRES.getJdbcUrl().replace("jdbc:postgresql://", "r2dbc:postgresql://"));
+    registry.add("spring.r2dbc.username", POSTGRES::getUsername);
+    registry.add("spring.r2dbc.password", POSTGRES::getPassword);
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+    registry.add("spring.liquibase.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.liquibase.user", POSTGRES::getUsername);
+    registry.add("spring.liquibase.password", POSTGRES::getPassword);
   }
 }
