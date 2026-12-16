@@ -40,12 +40,18 @@
 
       <div v-if="v.requirements" class="mt-6">
         <h2 class="text-lg font-semibold text-gray-900 mb-2">Requirements</h2>
-        <div class="prose prose-sm max-w-none text-gray-700" v-html="v.requirements" />
+        <div
+          class="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap"
+          v-html="v.requirements"
+        />
       </div>
 
       <div v-if="v.responsibilities" class="mt-6">
         <h2 class="text-lg font-semibold text-gray-900 mb-2">Responsibilities</h2>
-        <div class="prose prose-sm max-w-none text-gray-700" v-html="v.responsibilities" />
+        <div
+          class="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap"
+          v-html="v.responsibilities"
+        />
       </div>
 
       <a

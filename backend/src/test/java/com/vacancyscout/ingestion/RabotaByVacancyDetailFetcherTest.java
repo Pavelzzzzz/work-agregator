@@ -76,6 +76,70 @@ class RabotaByVacancyDetailFetcherTest {
   }
 
   @Test
+  void parseHtml_boldHeaderFollowedByListWithoutParagraph_extractsSections() {
+    // Variant seen on real rabota.by pages: bare <strong> header (no <p> wrapper) + list.
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"description\":\"<strong>Обязанности:</strong> <ul><li>ведение деловой"
+            + " переписки</li><li>звонки с клиентами</li></ul>"
+            + "<strong>Требования:</strong><ul><li>опыт работы от 1 года</li></ul>\"}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail).isNotNull();
+    assertThat(detail.responsibilities())
+        .contains("ведение деловой переписки", "звонки с клиентами");
+    assertThat(detail.requirements()).contains("опыт работы от 1 года");
+  }
+
+  @Test
+  void parseHtml_flatFlowWithBrSeparators_extractsSections() {
+    // Variant seen on real rabota.by pages: flat <strong>H:</strong><br/>• text flow, no lists.
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"description\":\"<strong>Чем предстоит заниматься:</strong><br/>"
+            + "• <strong>Окружать пациентов заботой:</strong> встречать гостей.<br/>"
+            + "• <strong>Продавать услуги:</strong> выявлять потребности.<br/>"
+            + "<strong>Кого мы ищем:</strong><br/>• <strong>Опыт в продажах:</strong> от 2 лет.\"}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail).isNotNull();
+    assertThat(detail.responsibilities())
+        .contains("Окружать пациентов заботой: встречать гостей")
+        .contains("Продавать услуги: выявлять потребности");
+    assertThat(detail.requirements()).contains("Опыт в продажах: от 2 лет");
+  }
+
+  @Test
+  void parseHtml_unrelatedHeadingClosesSection_contentNotLeaked() {
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"description\":\"<strong>Обязанности:</strong><br/>писать письма<br/>"
+            + "<strong>Условия работы:</strong><br/>официальное оформление<br/>"
+            + "<strong>Требования:</strong><br/>опыт работы\"}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail).isNotNull();
+    assertThat(detail.responsibilities()).contains("писать письма");
+    assertThat(detail.responsibilities()).doesNotContain("официальное оформление");
+    assertThat(detail.requirements()).contains("опыт работы");
+  }
+
+  @Test
+  void parseHtml_nonBreakingSpaces_normalizedInSections() {
+    String jsonLd =
+        "{\"@type\":\"JobPosting\",\"title\":\"Dev\","
+            + "\"description\":\"<strong>Обязанности:</strong><br/>\u00a0писать\u00a0письма\u00a0\"}";
+
+    var detail = fetcher.parseHtml(wrap(jsonLd));
+
+    assertThat(detail).isNotNull();
+    assertThat(detail.responsibilities()).isEqualTo("писать письма");
+  }
+
+  @Test
   void parseHtml_validPage_extractsSkills() throws IOException {
     String html =
         Files.readString(

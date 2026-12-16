@@ -4,7 +4,12 @@ import com.vacancyscout.config.WebClientSupport;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
+import java.util.Locale;
+import java.util.Set;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -17,9 +22,22 @@ import tools.jackson.databind.ObjectMapper;
 public class RabotaByVacancyDetailFetcher {
 
   private static final Logger LOG = LoggerFactory.getLogger(RabotaByVacancyDetailFetcher.class);
-  private static final Pattern JSON_LD_PATTERN =
-      Pattern.compile(
-          "<script[^>]*type=\"application/ld\\+json\"[^>]*>(.*?)</script>", Pattern.DOTALL);
+
+  /**
+   * Substrings that mark a heading line as opening the requirements section. rabota.by authors use
+   * many phrasings, so headings are matched by stem rather than by exact wording.
+   */
+  private static final List<String> REQUIREMENT_HEADING_KEYWORDS =
+      List.of("требован", "пожелан", "навык", "ожидан", "ищем", "кандидат", "полезн");
+
+  private static final List<String> RESPONSIBILITY_HEADING_KEYWORDS =
+      List.of("обязанност", "задача", "предстоит");
+  private static final Set<String> INLINE_TAGS =
+      Set.of(
+          "a", "b", "strong", "i", "em", "span", "small", "code", "u", "sub", "sup", "mark", "abbr",
+          "q");
+  private static final Set<String> SKIP_TAGS = Set.of("script", "style", "noscript");
+  private static final int MAX_HEADING_LENGTH = 120;
 
   private final WebClient webClient;
   private final ObjectMapper objectMapper;
@@ -70,13 +88,13 @@ public class RabotaByVacancyDetailFetcher {
   public record DetailFetchResult(VacancyDetail detail, boolean gone) {}
 
   VacancyDetail parseHtml(String html) {
-    var m = JSON_LD_PATTERN.matcher(html);
-    if (!m.find()) {
+    var ldScript = Jsoup.parse(html).selectFirst("script[type=application/ld+json]");
+    if (ldScript == null) {
       return null;
     }
 
     try {
-      var root = objectMapper.readTree(m.group(1));
+      var root = objectMapper.readTree(ldScript.data());
       var title = path(root, "title");
       var company = path(root, "hiringOrganization", "name");
       var locality = path(root, "jobLocation", "address", "addressLocality");
@@ -86,32 +104,14 @@ public class RabotaByVacancyDetailFetcher {
       var identifier = path(root, "identifier", "value");
       var employmentType = path(root, "employmentType");
 
-      var requirements = new StringBuilder();
-      var responsibilities = new StringBuilder();
       var skills = new ArrayList<String>();
+      var requirements = "";
+      var responsibilities = "";
 
       if (description != null) {
-        var reqM =
-            Pattern.compile(
-                    "(?:требовани|пожелани).*?</p>\\s*<ul>(.*?)</ul>",
-                    Pattern.DOTALL | Pattern.CASE_INSENSITIVE)
-                .matcher(description);
-        if (reqM.find()) {
-          requirements.append(reqM.group(1).replaceAll("<[^>]+>", "").trim());
-        }
-
-        var respM =
-            Pattern.compile("<p><strong>(.*?)</strong></p>\\s*<ul>(.*?)</ul>", Pattern.DOTALL)
-                .matcher(description);
-        while (respM.find()) {
-          var header = respM.group(1).toLowerCase(java.util.Locale.ROOT);
-          if (header.contains("предстоит")
-              || header.contains("обязанност")
-              || header.contains("задача")) {
-            responsibilities.append(respM.group(2).replaceAll("<[^>]+>", "").trim());
-          }
-        }
-
+        var sections = extractSections(description);
+        requirements = sections.requirements();
+        responsibilities = sections.responsibilities();
         skills.addAll(skillExtractor.extract(description));
       }
 
@@ -124,8 +124,8 @@ public class RabotaByVacancyDetailFetcher {
           datePosted,
           employmentType,
           description,
-          requirements.toString(),
-          responsibilities.toString(),
+          requirements,
+          responsibilities,
           skills,
           parseSalary(root));
     } catch (Exception e) {
@@ -212,6 +212,131 @@ public class RabotaByVacancyDetailFetcher {
 
   /** Salary parsed from the source page's structured data (schema.org baseSalary). */
   public record Salary(BigDecimal min, BigDecimal max, String currency) {}
+
+  /** Requirements and responsibilities extracted from a vacancy description. */
+  private record Sections(String requirements, String responsibilities) {}
+
+  private enum Section {
+    NONE,
+    REQUIREMENTS,
+    RESPONSIBILITIES
+  }
+
+  private Sections extractSections(String descriptionHtml) {
+    var extractor = new SectionExtractor();
+    extractor.walk(Jsoup.parseBodyFragment(descriptionHtml).body());
+    return new Sections(
+        String.join("\n", extractor.requirements), String.join("\n", extractor.responsibilities));
+  }
+
+  /**
+   * Linearises a vacancy description into a sequence of text lines and routes each line to the
+   * requirements or responsibilities bucket depending on the most recent heading-like line. A line
+   * is treated as a heading when it is short, fully bold, and/or ends with a colon. This copes with
+   * the markup variants rabota.by uses: {@code <p><strong>H</strong></p><ul>...}, bare {@code
+   * <strong>H:</strong>} followed by a list, and flat {@code <strong>H:</strong><br/>...} flows
+   * with bullet characters instead of list tags.
+   */
+  private static final class SectionExtractor {
+
+    private final List<String> requirements = new ArrayList<>();
+    private final List<String> responsibilities = new ArrayList<>();
+    private Section current = Section.NONE;
+    private boolean lineBoldOnly = true;
+
+    void walk(Node parent) {
+      var line = new StringBuilder();
+      for (Node node : parent.childNodes()) {
+        if (node instanceof TextNode textNode) {
+          appendToLine(line, textNode.getWholeText(), false);
+        } else if (node instanceof Element element) {
+          walkElement(element, line);
+        }
+      }
+      flushLine(line);
+    }
+
+    private void walkElement(Element element, StringBuilder line) {
+      String tag = element.tagName();
+      if (SKIP_TAGS.contains(tag)) {
+        return;
+      }
+      if ("br".equals(tag)) {
+        flushLine(line);
+      } else if ("ul".equals(tag) || "ol".equals(tag)) {
+        flushLine(line);
+        for (var item : element.children()) {
+          if ("li".equals(item.tagName())) {
+            appendItem(normalize(item.text()));
+          }
+        }
+      } else if (INLINE_TAGS.contains(tag)) {
+        appendToLine(line, element.text(), "strong".equals(tag) || "b".equals(tag));
+      } else {
+        walk(element);
+      }
+    }
+
+    private void appendToLine(StringBuilder line, String text, boolean boldSource) {
+      if (!text.isBlank()) {
+        lineBoldOnly = lineBoldOnly && boldSource;
+      }
+      line.append(text);
+    }
+
+    private void flushLine(StringBuilder line) {
+      String text = normalize(line.toString());
+      line.setLength(0);
+      boolean boldOnly = lineBoldOnly;
+      lineBoldOnly = true;
+      if (text.isEmpty()) {
+        return;
+      }
+      if (isHeading(text, boldOnly)) {
+        current = classify(text);
+        return;
+      }
+      appendItem(text);
+    }
+
+    private void appendItem(String text) {
+      List<String> target =
+          switch (current) {
+            case REQUIREMENTS -> requirements;
+            case RESPONSIBILITIES -> responsibilities;
+            case NONE -> null;
+          };
+      if (target != null) {
+        target.add(text);
+      }
+    }
+
+    private static boolean isHeading(String text, boolean boldOnly) {
+      if (text.length() > MAX_HEADING_LENGTH) {
+        return false;
+      }
+      return text.endsWith(":") || boldOnly;
+    }
+
+    private static Section classify(String text) {
+      String lower = text.toLowerCase(Locale.ROOT);
+      if (containsKeyword(lower, RESPONSIBILITY_HEADING_KEYWORDS)) {
+        return Section.RESPONSIBILITIES;
+      }
+      if (containsKeyword(lower, REQUIREMENT_HEADING_KEYWORDS)) {
+        return Section.REQUIREMENTS;
+      }
+      return Section.NONE;
+    }
+
+    private static boolean containsKeyword(String text, List<String> keywords) {
+      return keywords.stream().anyMatch(text::contains);
+    }
+
+    private static String normalize(String text) {
+      return text.replace('\u00A0', ' ').replaceAll("\\s+", " ").trim();
+    }
+  }
 
   public record VacancyDetail(
       String id,

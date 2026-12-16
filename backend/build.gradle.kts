@@ -47,6 +47,8 @@ dependencies {
         exclude(group = "commons-logging", module = "commons-logging")
     }
     implementation("org.apache.poi:poi-ooxml:6.0.0")
+    // HTML parsing (vacancy description sections)
+    implementation("org.jsoup:jsoup:1.21.1")
     // Validation / Actuator
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
