@@ -15,12 +15,7 @@
         class="w-48 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         @keyup.enter="doSearch"
       />
-      <select v-model="filters.skill" class="w-48 border rounded-lg px-3 py-2 text-sm">
-        <option value="">All skills</option>
-        <option v-for="s in store.skillOptions" :key="s.name" :value="s.name">
-          {{ s.name }} ({{ s.count }})
-        </option>
-      </select>
+      <SkillMultiSelect v-model="filters.skills" :options="store.skillOptions" />
       <input
         v-model="filters.minSalary"
         type="number"
@@ -69,6 +64,7 @@
 import { ref, reactive, onMounted } from "vue";
 import { useVacancyStore } from "@/stores/vacancy";
 import VacancyCard from "@/components/vacancies/VacancyCard.vue";
+import SkillMultiSelect from "@/components/vacancies/SkillMultiSelect.vue";
 import Spinner from "@/components/common/Spinner.vue";
 
 const store = useVacancyStore();
@@ -84,7 +80,7 @@ const filters = reactive({
   remoteOnly: false,
   minSalary: undefined as number | undefined,
   maxSalary: undefined as number | undefined,
-  skill: "",
+  skills: [] as string[],
   location: "",
 });
 
@@ -96,7 +92,7 @@ function doSearch() {
     remoteOnly: filters.remoteOnly || undefined,
     minSalary: filters.minSalary || undefined,
     maxSalary: filters.maxSalary || undefined,
-    skills: filters.skill ? [filters.skill] : undefined,
+    skills: filters.skills.length ? [...filters.skills] : undefined,
   });
 }
 </script>
