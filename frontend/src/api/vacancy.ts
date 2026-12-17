@@ -1,4 +1,4 @@
-import apiClient from "./client";
+import apiClient, { API_BASE } from "./client";
 import type {
   SearchFilters,
   SearchResponse,
@@ -36,7 +36,7 @@ export const vacancyApi = {
   },
 
   subscribeUpdates(onEvent: (event: VacancyUpdateEvent) => void): () => void {
-    const es = new EventSource("/api/vacancies/updates");
+    const es = new EventSource(`${API_BASE}/vacancies/updates`);
     es.onmessage = (msg) => {
       try {
         onEvent(JSON.parse(msg.data));

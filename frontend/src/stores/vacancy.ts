@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { vacancyApi } from "@/api/vacancy";
+import { createRequestState, runRequest } from "@/stores/request";
 import type {
   Vacancy,
   SearchFilters,
@@ -14,40 +15,27 @@ export const useVacancyStore = defineStore("vacancy", () => {
   const total = ref(0);
   const page = ref(0);
   const pageSize = ref(20);
-  const loading = ref(false);
-  const error = ref<string | null>(null);
+  const { loading, error } = createRequestState();
   const currentVacancy = ref<Vacancy | null>(null);
   const events = ref<VacancyUpdateEvent[]>([]);
   const skillOptions = ref<SkillFacet[]>([]);
   let unsubscribe: (() => void) | null = null;
 
   async function search(filters: SearchFilters) {
-    loading.value = true;
-    error.value = null;
-    try {
+    await runRequest(loading, error, "Search failed", async () => {
       const resp: SearchResponse = await vacancyApi.search(filters);
       results.value = resp.results;
       total.value = resp.total;
       page.value = resp.page;
       pageSize.value = resp.pageSize;
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : "Search failed";
-    } finally {
-      loading.value = false;
-    }
+    });
   }
 
   async function fetchById(id: string) {
-    loading.value = true;
-    error.value = null;
     currentVacancy.value = null;
-    try {
+    await runRequest(loading, error, "Failed to load vacancy", async () => {
       currentVacancy.value = await vacancyApi.getById(id);
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : "Failed to load vacancy";
-    } finally {
-      loading.value = false;
-    }
+    });
   }
 
   async function loadSkillOptions() {

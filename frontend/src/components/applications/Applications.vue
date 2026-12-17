@@ -132,6 +132,7 @@ import { onMounted, ref } from "vue";
 import { useApplicationStore } from "@/stores/application";
 import Spinner from "@/components/common/Spinner.vue";
 import StatusBadge from "@/components/common/StatusBadge.vue";
+import { formatDate } from "@/utils/format";
 
 const store = useApplicationStore();
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -167,13 +168,5 @@ function closeHistory() {
 
 function statusVariant(status: string): "green" | "yellow" | "gray" {
   return status === "SENT" ? "green" : "yellow";
-}
-
-function formatDate(d: string) {
-  try {
-    return new Date(d).toLocaleDateString();
-  } catch {
-    return d;
-  }
 }
 </script>

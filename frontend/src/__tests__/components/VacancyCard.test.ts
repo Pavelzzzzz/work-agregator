@@ -1,19 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { mount } from "@vue/test-utils";
 import VacancyCard from "@/components/vacancies/VacancyCard.vue";
+import { makeVacancy } from "../fixtures";
+import type { Vacancy } from "@/types/vacancy";
 
-const defaultProps = {
-  id: "vacancy-1",
-  title: "Frontend Developer",
-  companyName: "Acme Corp",
-  salaryMin: null,
-  salaryMax: null,
-  postedAt: "2024-06-01",
-};
-
-function mountCard(propsOverrides: Record<string, any> = {}) {
+function mountCard(overrides: Partial<Vacancy> = {}) {
   return mount(VacancyCard, {
-    props: { ...defaultProps, ...propsOverrides },
+    props: { vacancy: makeVacancy(overrides) },
     global: {
       stubs: { StatusBadge: { template: "<span><slot /></span>" } },
     },
@@ -22,7 +15,7 @@ function mountCard(propsOverrides: Record<string, any> = {}) {
 
 describe("VacancyCard", () => {
   it("renders title and company name", () => {
-    const wrapper = mountCard();
+    const wrapper = mountCard({ title: "Frontend Developer", companyName: "Acme Corp" });
     expect(wrapper.text()).toContain("Frontend Developer");
     expect(wrapper.text()).toContain("Acme Corp");
   });
@@ -61,18 +54,12 @@ describe("VacancyCard", () => {
   });
 
   it("displays no salary when both min and max are null", () => {
-    const wrapper = mountCard({
-      salaryMin: null,
-      salaryMax: null,
-    });
-    const salaryEl = wrapper.find(".text-green-700");
-    expect(salaryEl.exists()).toBe(false);
+    const wrapper = mountCard({ salaryMin: null, salaryMax: null });
+    expect(wrapper.find(".text-green-700").exists()).toBe(false);
   });
 
   it("renders skills badges", () => {
-    const wrapper = mountCard({
-      skills: ["Vue", "TypeScript", "Tailwind"],
-    });
+    const wrapper = mountCard({ skills: ["Vue", "TypeScript", "Tailwind"] });
     const text = wrapper.text();
     expect(text).toContain("Vue");
     expect(text).toContain("TypeScript");
@@ -89,13 +76,13 @@ describe("VacancyCard", () => {
     expect(wrapper.text()).not.toContain("full-time");
   });
 
-  it("renders Remote badge when remote is true", () => {
-    const wrapper = mountCard({ remote: true });
+  it("renders Remote badge when location is empty", () => {
+    const wrapper = mountCard({ location: null });
     expect(wrapper.text()).toContain("Remote");
   });
 
-  it("does not render Remote badge when remote is false", () => {
-    const wrapper = mountCard({ remote: false });
+  it("does not render Remote badge when location is set", () => {
+    const wrapper = mountCard({ location: "Moscow" });
     expect(wrapper.text()).not.toContain("Remote");
   });
 
@@ -104,8 +91,8 @@ describe("VacancyCard", () => {
     expect(wrapper.text()).toContain("Moscow, Russia");
   });
 
-  it("renders postedAt", () => {
+  it("renders postedAt formatted as a locale date", () => {
     const wrapper = mountCard({ postedAt: "2024-06-01" });
-    expect(wrapper.text()).toContain("2024-06-01");
+    expect(wrapper.text()).toContain(new Date("2024-06-01").toLocaleDateString());
   });
 });

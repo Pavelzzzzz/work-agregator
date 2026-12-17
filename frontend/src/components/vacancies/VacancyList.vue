@@ -60,21 +60,7 @@
     </div>
     <div v-else class="space-y-3">
       <div class="text-sm text-gray-500 mb-2">{{ store.total }} vacancies found</div>
-      <VacancyCard
-        v-for="v in store.results"
-        :id="v.id"
-        :key="v.id"
-        :title="v.title || 'Untitled'"
-        :company-name="v.companyName || ''"
-        :employment-type="v.employmentType"
-        :remote="!v.location"
-        :skills="v.skills"
-        :location="v.location"
-        :salary-min="v.salaryMin"
-        :salary-max="v.salaryMax"
-        :salary-currency="v.salaryCurrency"
-        :posted-at="formatDate(v.postedAt)"
-      />
+      <VacancyCard v-for="v in store.results" :key="v.id" :vacancy="v" />
     </div>
   </div>
 </template>
@@ -112,13 +98,5 @@ function doSearch() {
     maxSalary: filters.maxSalary || undefined,
     skills: filters.skill ? [filters.skill] : undefined,
   });
-}
-
-function formatDate(d: string) {
-  try {
-    return new Date(d).toLocaleDateString();
-  } catch {
-    return d;
-  }
 }
 </script>

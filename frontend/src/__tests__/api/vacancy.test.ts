@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/api/client", () => ({
+  API_BASE: "/api",
   default: {
     get: vi.fn(),
   },
 }));
 
-import apiClient from "@/api/client";
+import apiClient, { API_BASE } from "@/api/client";
 import { vacancyApi } from "@/api/vacancy";
 
 const mockedGet = vi.mocked(apiClient.get);
@@ -119,13 +120,15 @@ describe("vacancyApi", () => {
     it("creates EventSource and calls onEvent with parsed data", () => {
       const mockClose = vi.fn();
       let capturedInstance: any = null;
+      let capturedUrl = "";
 
       vi.stubGlobal(
         "EventSource",
         class MockEventSource {
           onmessage: ((msg: MessageEvent) => void) | null = null;
           close = mockClose;
-          constructor(_url: string) {
+          constructor(url: string) {
+            capturedUrl = url;
             capturedInstance = this;
           }
         },
@@ -134,6 +137,7 @@ describe("vacancyApi", () => {
       const onEvent = vi.fn();
       const unsubscribe = vacancyApi.subscribeUpdates(onEvent);
 
+      expect(capturedUrl).toBe(`${API_BASE}/vacancies/updates`);
       expect(capturedInstance).not.toBeNull();
 
       const fakeEvent = {

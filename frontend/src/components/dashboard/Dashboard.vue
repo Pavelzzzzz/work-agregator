@@ -85,6 +85,7 @@ import { useVacancyStore } from "@/stores/vacancy";
 import Spinner from "@/components/common/Spinner.vue";
 import StatusBadge from "@/components/common/StatusBadge.vue";
 import { companyScanVariant } from "@/utils/company";
+import { formatTime } from "@/utils/format";
 
 const companyStore = useCompanyStore();
 const vacancyStore = useVacancyStore();
@@ -92,14 +93,6 @@ const vacancyStore = useVacancyStore();
 const companyCount = computed(() => companyStore.total);
 const vacancyCount = computed(() => vacancyStore.total);
 const eventCount = computed(() => vacancyStore.events.length);
-
-function formatTime(ts: string) {
-  try {
-    return new Date(ts).toLocaleTimeString();
-  } catch {
-    return "";
-  }
-}
 
 function clearEvents() {
   vacancyStore.events = [];

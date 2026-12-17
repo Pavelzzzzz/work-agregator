@@ -58,21 +58,7 @@
         No vacancies found for this company.
       </div>
       <div v-else class="space-y-3">
-        <VacancyCard
-          v-for="v in vStore.results"
-          :id="v.id"
-          :key="v.id"
-          :title="v.title || 'Untitled'"
-          :company-name="v.companyName || ''"
-          :employment-type="v.employmentType"
-          :remote="!v.location"
-          :skills="v.skills"
-          :location="v.location"
-          :salary-min="v.salaryMin"
-          :salary-max="v.salaryMax"
-          :salary-currency="v.salaryCurrency"
-          :posted-at="formatDate(v.postedAt)"
-        />
+        <VacancyCard v-for="v in vStore.results" :key="v.id" :vacancy="v" />
       </div>
     </div>
   </div>
@@ -87,6 +73,7 @@ import Spinner from "@/components/common/Spinner.vue";
 import StatusBadge from "@/components/common/StatusBadge.vue";
 import VacancyCard from "@/components/vacancies/VacancyCard.vue";
 import { companyScanVariant } from "@/utils/company";
+import { formatDate } from "@/utils/format";
 
 const route = useRoute();
 const store = useCompanyStore();
@@ -94,14 +81,6 @@ const vStore = useVacancyStore();
 const name = route.params.name as string;
 
 const c = computed(() => store.currentCompany);
-
-function formatDate(d: string) {
-  try {
-    return new Date(d).toLocaleDateString();
-  } catch {
-    return d;
-  }
-}
 
 onMounted(() => {
   store.fetchByName(name);
