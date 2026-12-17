@@ -33,12 +33,7 @@ public class RabotaByRssSource {
       @Value("${rabota.rss.base-url}") String rssBaseUrl, @Value("${rabota.rss.area}") int area) {
     this.rssBaseUrl = rssBaseUrl;
     this.area = area;
-    this.webClient =
-        WebClient.builder()
-            .exchangeStrategies(WebClientSupport.exchangeStrategies())
-            .baseUrl(rssBaseUrl)
-            .defaultHeader("User-Agent", "VacancyScout/1.0")
-            .build();
+    this.webClient = WebClientSupport.builder().baseUrl(rssBaseUrl).build();
   }
 
   public Flux<RssItem> fetch(String query) {

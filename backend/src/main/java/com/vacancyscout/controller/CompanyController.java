@@ -3,6 +3,7 @@ package com.vacancyscout.controller;
 import com.vacancyscout.dto.SearchResponse;
 import com.vacancyscout.model.Company;
 import com.vacancyscout.service.company.CompanyService;
+import com.vacancyscout.support.Pages;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -22,9 +23,7 @@ public class CompanyController {
   public Mono<SearchResponse<Company>> list(
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer pageSize) {
-    int resolvedPage = page != null ? page : 0;
-    int resolvedPageSize = pageSize != null ? pageSize : 20;
-    return companyService.list(resolvedPage, resolvedPageSize);
+    return companyService.list(Pages.page(page), Pages.pageSize(pageSize));
   }
 
   @GetMapping("/by-name")

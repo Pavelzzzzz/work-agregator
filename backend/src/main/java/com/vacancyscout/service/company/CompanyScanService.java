@@ -38,14 +38,7 @@ public class CompanyScanService {
       CompanyRepository companyRepository,
       VacancyRepository vacancyRepository,
       @Value("${company.scan.timeout-ms:5000}") long timeoutMs) {
-    this(
-        companyRepository,
-        vacancyRepository,
-        timeoutMs,
-        WebClient.builder()
-            .exchangeStrategies(WebClientSupport.exchangeStrategies())
-            .defaultHeader("User-Agent", "VacancyScout/1.0")
-            .build());
+    this(companyRepository, vacancyRepository, timeoutMs, WebClientSupport.builder().build());
   }
 
   CompanyScanService(
@@ -70,17 +63,17 @@ public class CompanyScanService {
   }
 
   private Mono<String> resolveTarget(Company company) {
-    if (StringUtils.hasText(company.getCareersUrl())) {
-      return Mono.just(company.getCareersUrl().trim());
+    if (StringUtils.hasText(company.careersUrl())) {
+      return Mono.just(company.careersUrl().trim());
     }
-    if (StringUtils.hasText(company.getWebsiteUrl())) {
-      return Mono.just(company.getWebsiteUrl().trim());
+    if (StringUtils.hasText(company.websiteUrl())) {
+      return Mono.just(company.websiteUrl().trim());
     }
-    if (!StringUtils.hasText(company.getName())) {
+    if (!StringUtils.hasText(company.name())) {
       return Mono.empty();
     }
     return vacancyRepository
-        .findFirstByCompanyNameAndIsActiveTrueOrderByPostedAtDesc(company.getName())
+        .findFirstByCompanyNameAndIsActiveTrueOrderByPostedAtDesc(company.name())
         .map(Vacancy::url)
         .filter(StringUtils::hasText)
         .map(String::trim);
@@ -107,15 +100,23 @@ public class CompanyScanService {
 
   private Mono<Void> persist(Company company, ScanResult result) {
     var now = LocalDateTime.now();
-    company.setScanStatus(result.status());
-    company.setScanError(result.error());
-    company.setLastScanAt(now);
-    company.setUpdatedAt(now);
+    Company updated =
+        new Company(
+            company.id(),
+            company.name(),
+            company.careersUrl(),
+            company.websiteUrl(),
+            company.description(),
+            company.isActive(),
+            now,
+            result.status(),
+            result.error(),
+            company.createdAt(),
+            now);
     return companyRepository
-        .save(company)
+        .update(updated)
         .then()
-        .doOnError(
-            e -> LOG.error("Failed to persist scan result for company {}", company.getId(), e));
+        .doOnError(e -> LOG.error("Failed to persist scan result for company {}", company.id(), e));
   }
 
   private static String errorText(Throwable error) {

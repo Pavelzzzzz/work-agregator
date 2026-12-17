@@ -76,32 +76,7 @@ public class VacancyRepositoryImpl implements VacancyRepositoryCustom {
 
   @Override
   public Mono<Void> insertVacancy(Vacancy vacancy) {
-    String searchText = buildSearchText(vacancy);
-    Vacancy enriched =
-        Vacancy.builder()
-            .id(vacancy.id())
-            .sourceId(vacancy.sourceId())
-            .sourceName(vacancy.sourceName())
-            .title(vacancy.title())
-            .companyName(vacancy.companyName())
-            .companyWebsite(vacancy.companyWebsite())
-            .description(vacancy.description())
-            .requirements(vacancy.requirements())
-            .responsibilities(vacancy.responsibilities())
-            .salaryMin(vacancy.salaryMin())
-            .salaryMax(vacancy.salaryMax())
-            .salaryCurrency(vacancy.salaryCurrency())
-            .location(vacancy.location())
-            .employmentType(vacancy.employmentType())
-            .experienceRequired(vacancy.experienceRequired())
-            .skills(vacancy.skills())
-            .searchText(searchText)
-            .postedAt(vacancy.postedAt())
-            .url(vacancy.url())
-            .isActive(vacancy.isActive())
-            .createdAt(vacancy.createdAt())
-            .updatedAt(vacancy.updatedAt())
-            .build();
+    Vacancy enriched = vacancy.withSearchText(buildSearchText(vacancy));
     return entityTemplate.insert(Vacancy.class).using(enriched).then(insertTranslationFor(vacancy));
   }
 

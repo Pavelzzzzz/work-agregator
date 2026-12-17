@@ -5,6 +5,7 @@ import com.vacancyscout.dto.SearchResponse;
 import com.vacancyscout.dto.SkillFacet;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.repository.VacancyRepository;
+import com.vacancyscout.support.Pages;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -20,8 +21,8 @@ public class VacancySearchService {
   }
 
   public Mono<SearchResponse<Vacancy>> search(SearchFilters filters) {
-    int page = filters.page() != null ? filters.page() : 0;
-    int pageSize = filters.pageSize() != null ? filters.pageSize() : 20;
+    int page = Pages.page(filters.page());
+    int pageSize = Pages.pageSize(filters.pageSize());
 
     Mono<Long> count = vacancyRepository.countAll(filters);
     var results = vacancyRepository.searchAll(filters, page, pageSize).collectList();

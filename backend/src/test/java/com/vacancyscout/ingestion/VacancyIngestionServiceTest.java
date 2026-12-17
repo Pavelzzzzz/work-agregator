@@ -81,7 +81,7 @@ class VacancyIngestionServiceTest {
     when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "111"))
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/111")).thenReturn(Mono.just(detail));
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
@@ -120,7 +120,7 @@ class VacancyIngestionServiceTest {
     when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "333"))
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/333")).thenReturn(Mono.just(detail));
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
@@ -179,7 +179,7 @@ class VacancyIngestionServiceTest {
     when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "555"))
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/555")).thenReturn(Mono.empty());
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
@@ -224,7 +224,7 @@ class VacancyIngestionServiceTest {
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/100")).thenReturn(Mono.just(detail1));
     when(detailFetcher.fetch("https://rabota.by/vacancy/200")).thenReturn(Mono.just(detail2));
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
@@ -244,7 +244,7 @@ class VacancyIngestionServiceTest {
     when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "777"))
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/777")).thenReturn(Mono.just(detail));
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
@@ -278,7 +278,7 @@ class VacancyIngestionServiceTest {
     when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "901"))
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/901")).thenReturn(Mono.just(detail));
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
@@ -310,7 +310,7 @@ class VacancyIngestionServiceTest {
     when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "902"))
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/902")).thenReturn(Mono.just(detail));
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 
@@ -348,7 +348,7 @@ class VacancyIngestionServiceTest {
     when(vacancyRepository.existsBySourceNameAndSourceId("rabota.by", "903"))
         .thenReturn(Mono.just(false));
     when(detailFetcher.fetch("https://rabota.by/vacancy/903")).thenReturn(Mono.just(detail));
-    when(companyRepository.save(any())).thenReturn(Mono.just(new Company()));
+    when(companyRepository.save(any())).thenReturn(Mono.just(Company.builder().build()));
     when(companyRepository.findByName(any())).thenReturn(Flux.empty());
     when(vacancyRepository.insertVacancy(any())).thenReturn(Mono.empty());
 

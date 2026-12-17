@@ -1,6 +1,7 @@
 package com.vacancyscout.service.company;
 
 import com.vacancyscout.dto.SearchResponse;
+import com.vacancyscout.exception.EntityNotFoundException;
 import com.vacancyscout.model.Company;
 import com.vacancyscout.repository.CompanyRepository;
 import java.time.LocalDateTime;
@@ -38,17 +39,16 @@ public class CompanyService {
   }
 
   public Mono<Company> create(Company company) {
-    // Jackson deserializes with the no-arg constructor, so the entity would arrive with
-    // isNew() == false and a null id. Rebuild it as a new entity, following the same
-    // pattern as resume creation (explicit UUID, timestamps set here).
+    // The request entity arrives with a null id and client-side timestamps, so build the new
+    // entity explicitly with a fresh UUID and server-side timestamps (like resume creation).
     LocalDateTime now = LocalDateTime.now();
     Company entity =
         Company.builder()
             .id(UUID.randomUUID())
-            .name(company.getName())
-            .careersUrl(company.getCareersUrl())
-            .websiteUrl(company.getWebsiteUrl())
-            .description(company.getDescription())
+            .name(company.name())
+            .careersUrl(company.careersUrl())
+            .websiteUrl(company.websiteUrl())
+            .description(company.description())
             .isActive(company.isActive())
             .scanStatus(CompanyScanService.STATUS_PENDING)
             .createdAt(now)
@@ -58,36 +58,29 @@ public class CompanyService {
   }
 
   public Mono<Company> update(UUID id, Company company) {
+    Company replacement =
+        new Company(
+            id,
+            company.name(),
+            company.careersUrl(),
+            company.websiteUrl(),
+            company.description(),
+            company.isActive(),
+            company.lastScanAt(),
+            company.scanStatus(),
+            company.scanError(),
+            company.createdAt(),
+            company.updatedAt());
     return companyRepository
         .findById(id)
-        .switchIfEmpty(Mono.error(new IllegalArgumentException("Company not found: " + id)))
-        .then(
-            Mono.defer(() -> {
-              Company updated =
-                  Company.builder()
-                      .id(id)
-                      .name(company.getName())
-                      .careersUrl(company.getCareersUrl())
-                      .websiteUrl(company.getWebsiteUrl())
-                      .description(company.getDescription())
-                      .isActive(company.isActive())
-                      .lastScanAt(company.getLastScanAt())
-                      .scanStatus(company.getScanStatus())
-                      .scanError(company.getScanError())
-                      .createdAt(company.getCreatedAt())
-                      .updatedAt(company.getUpdatedAt())
-                      .build();
-              // Builder-built entities are always marked as new; this one replaces an
-              // existing row, so clear the flag and let save() issue an UPDATE by id.
-              updated.setNew(false);
-              return companyRepository.save(updated);
-            }));
+        .switchIfEmpty(Mono.error(new EntityNotFoundException("Company not found: " + id)))
+        .then(Mono.defer(() -> companyRepository.update(replacement)));
   }
 
   public Mono<Void> delete(UUID id) {
     return companyRepository
         .findById(id)
-        .switchIfEmpty(Mono.error(new IllegalArgumentException("Company not found: " + id)))
-        .then(companyRepository.deleteById(id));
+        .switchIfEmpty(Mono.error(new EntityNotFoundException("Company not found: " + id)))
+        .then(Mono.defer(() -> companyRepository.deleteById(id)));
   }
 }

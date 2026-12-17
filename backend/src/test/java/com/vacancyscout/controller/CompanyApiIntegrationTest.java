@@ -99,5 +99,17 @@ class CompanyApiIntegrationTest extends AbstractIntegrationTest {
 
     // Gone
     webTestClient.get().uri("/api/companies/" + id).exchange().expectStatus().isNotFound();
+
+    // Update and delete of a missing company are mapped to 404 by the global handler.
+    String missing = UUID.randomUUID().toString();
+    webTestClient
+        .put()
+        .uri("/api/companies/" + missing)
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(updatedJson)
+        .exchange()
+        .expectStatus()
+        .isNotFound();
+    webTestClient.delete().uri("/api/companies/" + missing).exchange().expectStatus().isNotFound();
   }
 }

@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
@@ -33,7 +34,7 @@ class CompanyScanServiceTest {
   @BeforeEach
   void setUp() {
     mocks = MockitoAnnotations.openMocks(this);
-    when(companyRepository.save(any(Company.class)))
+    when(companyRepository.update(any(Company.class)))
         .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
   }
 
@@ -48,10 +49,11 @@ class CompanyScanServiceTest {
 
     serviceFor(HttpStatus.OK).scan(company).block();
 
-    assertEquals(CompanyScanService.STATUS_ACTIVE, company.getScanStatus());
-    assertNull(company.getScanError());
-    assertNotNull(company.getLastScanAt());
-    verify(companyRepository).save(company);
+    Company persisted = captureUpdated();
+    assertEquals(company.id(), persisted.id());
+    assertEquals(CompanyScanService.STATUS_ACTIVE, persisted.scanStatus());
+    assertNull(persisted.scanError());
+    assertNotNull(persisted.lastScanAt());
   }
 
   @Test
@@ -60,9 +62,10 @@ class CompanyScanServiceTest {
 
     serviceFor(HttpStatus.INTERNAL_SERVER_ERROR).scan(company).block();
 
-    assertEquals(CompanyScanService.STATUS_ERROR, company.getScanStatus());
-    assertTrue(company.getScanError().contains("HTTP 500"));
-    assertNotNull(company.getLastScanAt());
+    Company persisted = captureUpdated();
+    assertEquals(CompanyScanService.STATUS_ERROR, persisted.scanStatus());
+    assertTrue(persisted.scanError().contains("HTTP 500"));
+    assertNotNull(persisted.lastScanAt());
   }
 
   @Test
@@ -80,7 +83,7 @@ class CompanyScanServiceTest {
 
     serviceFor(HttpStatus.OK).scan(company).block();
 
-    assertEquals(CompanyScanService.STATUS_ACTIVE, company.getScanStatus());
+    assertEquals(CompanyScanService.STATUS_ACTIVE, captureUpdated().scanStatus());
     verify(vacancyRepository)
         .findFirstByCompanyNameAndIsActiveTrueOrderByPostedAtDesc("EPAM Systems");
   }
@@ -93,8 +96,9 @@ class CompanyScanServiceTest {
 
     serviceFor(HttpStatus.OK).scan(company).block();
 
-    assertEquals(CompanyScanService.STATUS_NO_URL, company.getScanStatus());
-    assertTrue(company.getScanError().contains("No careers URL"));
+    Company persisted = captureUpdated();
+    assertEquals(CompanyScanService.STATUS_NO_URL, persisted.scanStatus());
+    assertTrue(persisted.scanError().contains("No careers URL"));
   }
 
   @Test
@@ -109,8 +113,15 @@ class CompanyScanServiceTest {
         .scan(company)
         .block();
 
-    assertEquals(CompanyScanService.STATUS_ERROR, company.getScanStatus());
-    assertEquals("timeout", company.getScanError());
+    Company persisted = captureUpdated();
+    assertEquals(CompanyScanService.STATUS_ERROR, persisted.scanStatus());
+    assertEquals("timeout", persisted.scanError());
+  }
+
+  private Company captureUpdated() {
+    ArgumentCaptor<Company> captor = ArgumentCaptor.forClass(Company.class);
+    verify(companyRepository).update(captor.capture());
+    return captor.getValue();
   }
 
   private static Company company(String name, String careersUrl, String websiteUrl) {

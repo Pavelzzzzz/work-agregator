@@ -41,10 +41,7 @@ public class LmStudioClient {
         temperature,
         maxTokens,
         Duration.ofMillis(timeoutMs),
-        WebClient.builder()
-            .baseUrl(baseUrl)
-            .exchangeStrategies(WebClientSupport.exchangeStrategies())
-            .build());
+        WebClientSupport.builder().baseUrl(baseUrl).build());
   }
 
   LmStudioClient(

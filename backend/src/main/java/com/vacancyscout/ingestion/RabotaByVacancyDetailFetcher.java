@@ -46,11 +46,7 @@ public class RabotaByVacancyDetailFetcher {
   public RabotaByVacancyDetailFetcher(ObjectMapper objectMapper, SkillExtractor skillExtractor) {
     this.objectMapper = objectMapper;
     this.skillExtractor = skillExtractor;
-    this.webClient =
-        WebClient.builder()
-            .exchangeStrategies(WebClientSupport.exchangeStrategies())
-            .defaultHeader("User-Agent", "VacancyScout/1.0")
-            .build();
+    this.webClient = WebClientSupport.builder().build();
   }
 
   public Mono<VacancyDetail> fetch(String url) {

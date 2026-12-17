@@ -46,6 +46,33 @@ public record Vacancy(
     return id;
   }
 
+  /** Returns a copy of this vacancy with the precomputed search text replaced. */
+  public Vacancy withSearchText(String text) {
+    return new Vacancy(
+        id,
+        sourceId,
+        sourceName,
+        title,
+        companyName,
+        companyWebsite,
+        description,
+        requirements,
+        responsibilities,
+        salaryMin,
+        salaryMax,
+        salaryCurrency,
+        location,
+        employmentType,
+        experienceRequired,
+        skills,
+        text,
+        postedAt,
+        url,
+        isActive,
+        createdAt,
+        updatedAt);
+  }
+
   public static Builder builder() {
     return new Builder();
   }

@@ -9,7 +9,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Repository
-public interface CompanyRepository extends R2dbcRepository<Company, UUID> {
+public interface CompanyRepository extends R2dbcRepository<Company, UUID>, CompanyRepositoryCustom {
   Flux<Company> findAllByIsActiveTrue(Pageable pageable);
 
   Mono<Long> countByIsActiveTrue();
