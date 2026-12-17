@@ -3,6 +3,7 @@ package com.vacancyscout.service.company;
 import com.vacancyscout.dto.SearchResponse;
 import com.vacancyscout.model.Company;
 import com.vacancyscout.repository.CompanyRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
@@ -37,7 +38,23 @@ public class CompanyService {
   }
 
   public Mono<Company> create(Company company) {
-    return companyRepository.save(company);
+    // Jackson deserializes with the no-arg constructor, so the entity would arrive with
+    // isNew() == false and a null id. Rebuild it as a new entity, following the same
+    // pattern as resume creation (explicit UUID, timestamps set here).
+    LocalDateTime now = LocalDateTime.now();
+    Company entity =
+        Company.builder()
+            .id(UUID.randomUUID())
+            .name(company.getName())
+            .careersUrl(company.getCareersUrl())
+            .websiteUrl(company.getWebsiteUrl())
+            .description(company.getDescription())
+            .isActive(company.isActive())
+            .scanStatus(CompanyScanService.STATUS_PENDING)
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+    return companyRepository.save(entity);
   }
 
   public Mono<Company> update(UUID id, Company company) {
@@ -60,6 +77,9 @@ public class CompanyService {
                       .createdAt(company.getCreatedAt())
                       .updatedAt(company.getUpdatedAt())
                       .build();
+              // Builder-built entities are always marked as new; this one replaces an
+              // existing row, so clear the flag and let save() issue an UPDATE by id.
+              updated.setNew(false);
               return companyRepository.save(updated);
             }));
   }

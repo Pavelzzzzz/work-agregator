@@ -5,21 +5,25 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Testcontainers
 @ActiveProfiles("test")
-@SuppressWarnings("PMD.AbstractClassWithoutAbstractMethod")
+@SuppressWarnings({"PMD.AbstractClassWithoutAbstractMethod", "PMD.DoNotUseThreads"})
 public abstract class AbstractIntegrationTest {
 
-  @Container
+  // Managed at the JVM level (not per test class via @Testcontainers): stopping a
+  // container after each class and restarting it is not supported, and multiple
+  // integration test classes would otherwise see a dead database.
   private static final PostgreSQLContainer<?> POSTGRES =
       new PostgreSQLContainer<>("postgres:16")
           .withDatabaseName("vacancy_scout_test")
           .withUsername("test")
           .withPassword("test");
+
+  static {
+    POSTGRES.start();
+    Runtime.getRuntime().addShutdownHook(new Thread(POSTGRES::stop));
+  }
 
   @DynamicPropertySource
   static void configureProperties(DynamicPropertyRegistry registry) {
