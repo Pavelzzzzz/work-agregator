@@ -1,13 +1,17 @@
 package com.vacancyscout.service.vacancy;
 
+import com.vacancyscout.dto.EventType;
+import com.vacancyscout.dto.VacancyUpdateEvent;
 import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher;
 import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher.DetailFetchResult;
 import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher.VacancyDetail;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.repository.VacancyRepository;
+import com.vacancyscout.stream.VacancyUpdateStream;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,20 +34,26 @@ public class VacancyRefreshService {
 
   private final VacancyRepository vacancyRepository;
   private final RabotaByVacancyDetailFetcher fetcher;
+  private final VacancyUpdateStream updateStream;
   private final Duration timeout;
 
   @Autowired
   public VacancyRefreshService(
       VacancyRepository vacancyRepository,
       RabotaByVacancyDetailFetcher fetcher,
+      VacancyUpdateStream updateStream,
       @Value("${vacancy.refresh.timeout-ms:10000}") long timeoutMs) {
-    this(vacancyRepository, fetcher, Duration.ofMillis(timeoutMs));
+    this(vacancyRepository, fetcher, updateStream, Duration.ofMillis(timeoutMs));
   }
 
   VacancyRefreshService(
-      VacancyRepository vacancyRepository, RabotaByVacancyDetailFetcher fetcher, Duration timeout) {
+      VacancyRepository vacancyRepository,
+      RabotaByVacancyDetailFetcher fetcher,
+      VacancyUpdateStream updateStream,
+      Duration timeout) {
     this.vacancyRepository = vacancyRepository;
     this.fetcher = fetcher;
+    this.updateStream = updateStream;
     this.timeout = timeout;
   }
 
@@ -68,12 +78,30 @@ public class VacancyRefreshService {
           if (detail == null) {
             return vacancyRepository.markChecked(vacancy.id()).thenReturn(Outcome.FAILED);
           }
+          Vacancy merged = merge(vacancy, detail);
           return vacancyRepository
-              .updateDetails(merge(vacancy, detail))
+              .updateDetails(merged)
+              .doOnNext(updated -> {
+                if (Boolean.TRUE.equals(updated)) {
+                  updateStream.publish(toEvent(merged));
+                }
+              })
               .thenReturn(Outcome.UPDATED);
         })
         .doOnError(e -> LOG.error("Failed to refresh vacancy {}", vacancy.id(), e))
         .onErrorResume(e -> vacancyRepository.markChecked(vacancy.id()).thenReturn(Outcome.FAILED));
+  }
+
+  private static VacancyUpdateEvent toEvent(Vacancy merged) {
+    return new VacancyUpdateEvent(
+        UUID.randomUUID(),
+        merged.id(),
+        merged.title(),
+        merged.companyName(),
+        merged.postedAt(),
+        merged.sourceName(),
+        EventType.UPDATED,
+        merged.url());
   }
 
   private static Vacancy merge(Vacancy v, VacancyDetail d) {

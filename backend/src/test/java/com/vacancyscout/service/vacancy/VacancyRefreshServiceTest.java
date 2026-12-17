@@ -1,17 +1,21 @@
 package com.vacancyscout.service.vacancy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.vacancyscout.dto.EventType;
+import com.vacancyscout.dto.VacancyUpdateEvent;
 import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher;
 import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher.DetailFetchResult;
 import com.vacancyscout.ingestion.RabotaByVacancyDetailFetcher.VacancyDetail;
 import com.vacancyscout.model.Vacancy;
 import com.vacancyscout.repository.VacancyRepository;
+import com.vacancyscout.stream.VacancyUpdateStream;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
@@ -28,6 +32,7 @@ class VacancyRefreshServiceTest {
 
   @Mock private VacancyRepository vacancyRepository;
   @Mock private RabotaByVacancyDetailFetcher fetcher;
+  @Mock private VacancyUpdateStream updateStream;
 
   private AutoCloseable mocks;
   private VacancyRefreshService service;
@@ -35,7 +40,9 @@ class VacancyRefreshServiceTest {
   @BeforeEach
   void setUp() {
     mocks = MockitoAnnotations.openMocks(this);
-    service = new VacancyRefreshService(vacancyRepository, fetcher, Duration.ofMillis(2000));
+    service =
+        new VacancyRefreshService(
+            vacancyRepository, fetcher, updateStream, Duration.ofMillis(2000));
     when(vacancyRepository.updateDetails(any())).thenReturn(Mono.just(true));
     when(vacancyRepository.markChecked(any())).thenReturn(Mono.just(true));
     when(vacancyRepository.deactivate(any())).thenReturn(Mono.just(true));
@@ -97,7 +104,7 @@ class VacancyRefreshServiceTest {
     when(fetcher.fetchWithStatus("https://rabota.by/vacancy/1")).thenReturn(Mono.never());
 
     var outcome =
-        new VacancyRefreshService(vacancyRepository, fetcher, Duration.ofMillis(50))
+        new VacancyRefreshService(vacancyRepository, fetcher, updateStream, Duration.ofMillis(50))
             .refresh(vacancy)
             .block();
 
@@ -164,6 +171,63 @@ class VacancyRefreshServiceTest {
     assertEquals(0, updated.salaryMin().compareTo(BigDecimal.valueOf(3000)));
     assertEquals(0, updated.salaryMax().compareTo(BigDecimal.valueOf(4200)));
     assertEquals("BYN", updated.salaryCurrency());
+  }
+
+  @Test
+  void refresh_publishesUpdatedEventWhenRowUpdated() {
+    var vacancy = vacancy();
+    when(fetcher.fetchWithStatus("https://rabota.by/vacancy/1"))
+        .thenReturn(Mono.just(new DetailFetchResult(detail(), false)));
+
+    var outcome = service.refresh(vacancy).block();
+
+    assertEquals(VacancyRefreshService.Outcome.UPDATED, outcome);
+    ArgumentCaptor<VacancyUpdateEvent> captor = ArgumentCaptor.forClass(VacancyUpdateEvent.class);
+    verify(updateStream).publish(captor.capture());
+    VacancyUpdateEvent event = captor.getValue();
+    assertNotNull(event.id());
+    assertEquals(vacancy.id(), event.vacancyId());
+    assertEquals("New title", event.title());
+    assertEquals("EPAM Systems", event.companyName());
+    assertEquals(vacancy.postedAt(), event.postedAt());
+    assertEquals(vacancy.sourceName(), event.sourceName());
+    assertEquals(EventType.UPDATED, event.eventType());
+    assertEquals(vacancy.url(), event.sourceUrl());
+  }
+
+  @Test
+  void refresh_doesNotPublishWhenUpdateAffectsNoRows() {
+    var vacancy = vacancy();
+    when(vacancyRepository.updateDetails(any())).thenReturn(Mono.just(false));
+    when(fetcher.fetchWithStatus("https://rabota.by/vacancy/1"))
+        .thenReturn(Mono.just(new DetailFetchResult(detail(), false)));
+
+    var outcome = service.refresh(vacancy).block();
+
+    assertEquals(VacancyRefreshService.Outcome.UPDATED, outcome);
+    verify(updateStream, never()).publish(any());
+  }
+
+  @Test
+  void refresh_doesNotPublishOnGoneOrFailed() {
+    var gone = vacancy();
+    when(fetcher.fetchWithStatus("https://rabota.by/vacancy/1"))
+        .thenReturn(Mono.just(new DetailFetchResult(null, true)));
+
+    assertEquals(VacancyRefreshService.Outcome.GONE, service.refresh(gone).block());
+    verify(updateStream, never()).publish(any());
+
+    var failed =
+        Vacancy.builder()
+            .id(UUID.randomUUID())
+            .url("https://rabota.by/vacancy/2")
+            .isActive(true)
+            .build();
+    when(fetcher.fetchWithStatus("https://rabota.by/vacancy/2"))
+        .thenReturn(Mono.error(new RuntimeException("boom")));
+
+    assertEquals(VacancyRefreshService.Outcome.FAILED, service.refresh(failed).block());
+    verify(updateStream, never()).publish(any());
   }
 
   private static Vacancy vacancy() {
