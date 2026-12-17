@@ -4,6 +4,7 @@
 
 ```
 manifests.yaml       # все ресурсы k3s в одном YAML
+local-config.sh      # сервер-локальные значения (адрес LM Studio) в манифесте
 bootstrap-k3s.sh     # первичная установка + systemd-таймер
 update.sh            # проверка GHCR и обновление (его же крутит таймер)
 README.md
@@ -30,7 +31,7 @@ host-порт и поставит systemd-таймер `vacancy-scout-update.tim
 | Порт | Сервис |
 |------|--------|
 | 80 | веб-интерфейс NAS (openmediavault) — **не наш** |
-| **9080** | **Vacancy Scout** → `http://192.168.1.100:9080/` |
+| **9080** | **Vacancy Scout** → `http://<IP-сервера>:9080/` |
 | 30080 | llama.cpp (LLM-сервер) — не связан с приложением |
 | 6443 | k3s API |
 
@@ -70,23 +71,38 @@ git push master
 `k8s/k3s/manifests.yaml` в репозитории (или временно отключите таймер).
 `kubectl apply` идемпотентен: без изменений в манифесте поды не мигают.
 
+Исключение — адрес LM Studio: это приватный IP, его нет в публичном
+репозитории. В манифесте стоит плейсхолдер `__LMSTUDIO_BASE_URL__`, а
+`update.sh`/`bootstrap-k3s.sh` подставляют в него значение из сервер-локального
+файла `~/.config/vacancy-scout/lmstudio-url` (см. `local-config.sh`).
+
 Чтобы обновить остальные файлы на сервере (`update.sh`, `bootstrap-k3s.sh`),
 повторите команду установки одной строкой — она скачивает всю папку из master.
 
 ## LM Studio (генерация сопроводительных писем)
 
 Бэкенд обращается к LM Studio по адресу из env `LMSTUDIO_BASE_URL`
-(дефолт `http://localhost:1234/v1` — из пода не сработает, поэтому в
-`manifests.yaml` захардкожен LAN-IP машины с LM Studio, сейчас `192.168.1.76`).
+(дефолт `http://localhost:1234/v1` — из пода не сработает). Адрес содержит
+приватный IP, поэтому его нет в публичном репозитории: в `manifests.yaml`
+стоит плейсхолдер `__LMSTUDIO_BASE_URL__`, а `update.sh`/`bootstrap-k3s.sh`
+подставляют в него значение из сервер-локального файла
+`~/.config/vacancy-scout/lmstudio-url` (путь можно переопределить
+переменной окружения `LMSTUDIO_URL_FILE`).
+
+Однократно на сервере создайте этот файл:
+
+```bash
+mkdir -p ~/.config/vacancy-scout
+echo 'http://<IP машины с LM Studio>:1234/v1' > ~/.config/vacancy-scout/lmstudio-url
+```
 
 Условия, чтобы генерация на проде работала:
 
 1. В LM Studio включён сервер (порт 1234) и он слушает `0.0.0.0`, а не только
    loopback (`ss -tlnp | grep 1234` → `0.0.0.0:1234`).
 2. Модель загружена (`lms load qwen/qwen4-35b-a3b` или через GUI).
-3. В `manifests.yaml` указан актуальный IP машины с LM Studio. После его
-   смены на сервере: переустановить манифесты (команда установки одной
-   строкой выше) или руками поправить env и `kubectl apply -f manifests.yaml`.
+3. В `~/.config/vacancy-scout/lmstudio-url` указан актуальный адрес. Если IP
+   машины сменится — поправьте файл: таймер применит изменение сам (≤5 минут).
 
 ## Ручные команды
 

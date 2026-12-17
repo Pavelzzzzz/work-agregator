@@ -51,6 +51,11 @@ fi
 info "k3s доступен: $("${KUBECTL[@]}" version -o json 2>/dev/null | sed -n 's/.*"gitVersion":"\([^"]*\)".*/\1/p' | head -1 || echo 'unknown')"
 
 # --- Манифесты ---------------------------------------------------------------
+# Сервер-локальные значения (адрес LM Studio) подставляются в манифест перед
+# применением: приватный IP не хранится в публичном репозитории.
+# shellcheck source=./local-config.sh
+source "${SCRIPT_DIR}/local-config.sh"
+render_local_config "${SCRIPT_DIR}/manifests.yaml"
 info "Применяем манифесты из $SCRIPT_DIR/manifests.yaml ..."
 "${KUBECTL[@]}" apply -f "$SCRIPT_DIR/manifests.yaml"
 
@@ -148,6 +153,9 @@ echo "      пакетов добавьте в ${UNIT_DIR}/${UNIT}.service в р
 echo "      Environment=GHCR_USER=<login> Environment=GHCR_TOKEN=<pat>)"
 echo "  2. git push в master → CI соберёт и опубликует образы"
 echo "  3. в течение ~5 минут таймер сам применит новую версию."
+echo "  4. Если нужна генерация писем через LM Studio — укажите его адрес"
+echo "     (этот файл живёт только на сервере и в репозиторий не попадает):"
+echo "       mkdir -p ~/.config/vacancy-scout && echo 'http://<host-LM-Studio>:1234/v1' > ~/.config/vacancy-scout/lmstudio-url"
 echo
 echo "  Ручная проверка:  ${SCRIPT_DIR}/update.sh --status"
 echo "  Ручное обновление: ${SCRIPT_DIR}/update.sh"

@@ -266,9 +266,11 @@ spec:
                   key: redis-port
             # LM Studio (генерация сопроводительных писем): адрес машины,
             # где запущен LM Studio (порт 1234, должен слушать 0.0.0.0).
-            # Если IP dev-машины сменится — поправьте здесь и примените заново.
+            # Плейсхолдер подставляется сервер-локальным значением из
+            # ~/.config/vacancy-scout/lmstudio-url (см. local-config.sh):
+            # приватный IP не хранится в публичном репозитории.
             - name: LMSTUDIO_BASE_URL
-              value: "http://192.168.1.76:1234/v1"
+              value: "__LMSTUDIO_BASE_URL__"
             - name: LMSTUDIO_MODEL
               value: "qwen/qwen4-35b-a3b"
           resources:

@@ -22,6 +22,9 @@
 #   BACKEND_IMAGE   / FRONTEND_IMAGE — переопределение образов (для тестов)
 #   GHCR_USER       / GHCR_TOKEN — если пакеты в GHCR приватные:
 #                   GHCR_USER=github-username GHCR_TOKEN=ghp_xxx ./update.sh
+#   LMSTUDIO_URL_FILE — файл с адресом LM Studio для подстановки в манифест
+#                   (по умолчанию ~/.config/vacancy-scout/lmstudio-url,
+#                    см. local-config.sh)
 set -euo pipefail
 
 NAMESPACE="${NAMESPACE:-vacancy-scout}"
@@ -35,6 +38,11 @@ MANIFEST_PATH="${MANIFEST_PATH:-k8s/k3s/manifests.yaml}"
 RAW_MANIFEST_URL="https://raw.githubusercontent.com/${MANIFEST_REPO}/${MANIFEST_BRANCH}/${MANIFEST_PATH}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOCAL_MANIFEST="${SCRIPT_DIR}/manifests.yaml"
+
+# Сервер-локальные значения (адрес LM Studio) подставляются в скачанный
+# манифест перед применением: приватный IP не хранится в публичном репозитории.
+# shellcheck source=./local-config.sh
+source "${SCRIPT_DIR}/local-config.sh"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 info()  { echo -e "${GREEN}[INFO]${NC} $*"; }
@@ -154,6 +162,8 @@ sync_manifests() {
     rm -f "$tmp"
     return 1
   fi
+  # Подстановка сервер-локальных значений (адрес LM Studio) — см. local-config.sh.
+  render_local_config "$tmp"
 
   if [ "$MODE" = "status" ]; then
     if cmp -s "$tmp" "$LOCAL_MANIFEST" 2>/dev/null; then
