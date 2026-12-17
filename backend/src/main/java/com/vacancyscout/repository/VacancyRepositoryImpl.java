@@ -67,9 +67,7 @@ public class VacancyRepositoryImpl implements VacancyRepositoryCustom {
         .select(Vacancy.class)
         .matching(query)
         .all()
-        .map(v -> (v.skills() != null ? v.skills() : List.<String>of()))
-        .flatMapIterable(skills -> skills)
-        .filter(skill -> skill != null && !skill.isBlank())
+        .map(VacancyRepositoryImpl::skillsOf)
         .collectList()
         .map(VacancyRepositoryImpl::aggregateSkills);
   }
@@ -173,28 +171,51 @@ public class VacancyRepositoryImpl implements VacancyRepositoryCustom {
                     .anyMatch(existing -> existing != null && existing.equalsIgnoreCase(s)));
   }
 
-  private static List<SkillFacet> aggregateSkills(List<String> allSkills) {
+  private static List<String> skillsOf(Vacancy v) {
+    if (v.skills() == null) {
+      return List.of();
+    }
+    return v.skills().stream().filter(skill -> skill != null && !skill.isBlank()).toList();
+  }
+
+  /**
+   * Aggregates per-vacancy skill lists into facets. The facet count is the number of distinct
+   * vacancies carrying the skill (a skill repeated inside one vacancy counts once), matching the
+   * semantics of the skill search filter. Case variants of a skill are merged; the most frequent
+   * variant (ties broken lexicographically) is used as the display name.
+   */
+  private static List<SkillFacet> aggregateSkills(List<List<String>> skillsPerVacancy) {
+    Map<String, Long> countByKey =
+        skillsPerVacancy.stream()
+            .map(VacancyRepositoryImpl::distinctLowercaseSkills)
+            .flatMap(List::stream)
+            .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
     Map<String, Map<String, Long>> variantsByKey =
-        allSkills.stream()
+        skillsPerVacancy.stream()
+            .flatMap(List::stream)
             .collect(
                 Collectors.groupingBy(
                     skill -> skill.toLowerCase(Locale.ROOT),
                     Collectors.groupingBy(Function.identity(), Collectors.counting())));
-    return variantsByKey.values().stream()
-        .map(variants -> {
-          long count = variants.values().stream().mapToLong(Long::longValue).sum();
-          String display =
-              variants.entrySet().stream()
-                  .max(
-                      Comparator.comparingLong((Map.Entry<String, Long> e) -> e.getValue())
-                          .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
-                  .map(Map.Entry::getKey)
-                  .orElse("");
-          return new SkillFacet(display, count);
-        })
+    return countByKey.entrySet().stream()
+        .map(entry ->
+            new SkillFacet(displayName(variantsByKey.get(entry.getKey())), entry.getValue()))
         .sorted(
             Comparator.comparingLong(SkillFacet::count).reversed().thenComparing(SkillFacet::name))
         .toList();
+  }
+
+  private static List<String> distinctLowercaseSkills(List<String> skills) {
+    return skills.stream().map(skill -> skill.toLowerCase(Locale.ROOT)).distinct().toList();
+  }
+
+  private static String displayName(Map<String, Long> variants) {
+    return variants.entrySet().stream()
+        .max(
+            Comparator.comparingLong((Map.Entry<String, Long> entry) -> entry.getValue())
+                .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
+        .map(Map.Entry::getKey)
+        .orElse("");
   }
 
   private static Criteria buildCriteria(SearchFilters f) {

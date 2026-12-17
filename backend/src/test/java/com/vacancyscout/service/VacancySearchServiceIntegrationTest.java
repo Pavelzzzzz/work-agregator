@@ -342,9 +342,9 @@ class VacancySearchServiceIntegrationTest extends AbstractIntegrationTest {
   }
 
   @Test
-  void distinctSkills_mergesCaseVariants_sortedByCount() {
-    // Each case group has a single dominating variant, so the expected display
-    // name does not depend on the (unordered) DB row order.
+  void distinctSkills_countsDistinctVacancies_mergesCaseVariants() {
+    // Facet counts must equal the number of vacancies carrying the skill, so a
+    // skill repeated within one vacancy (Dev 3 lists "GO" and "Go") counts once.
     persist(
         aVacancy("Dev 1", "Company A", "SRC")
             .employmentType("FULL_TIME")
@@ -363,7 +363,7 @@ class VacancySearchServiceIntegrationTest extends AbstractIntegrationTest {
     assertThat(facets).isNotNull();
     assertThat(facets)
         .extracting(SkillFacet::name, SkillFacet::count)
-        .containsExactlyInAnyOrder(tuple("Go", 4L), tuple("Git", 3L), tuple("Rust", 1L));
+        .containsExactlyInAnyOrder(tuple("Go", 3L), tuple("Git", 3L), tuple("Rust", 1L));
   }
 
   @Test
