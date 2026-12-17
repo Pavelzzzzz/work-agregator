@@ -55,12 +55,21 @@
           </button>
         </div>
         <div v-if="vacancyStore.events.length" class="divide-y max-h-80 overflow-y-auto">
-          <div v-for="(evt, i) in vacancyStore.events" :key="i" class="px-5 py-2.5 text-sm">
+          <div v-for="evt in vacancyStore.events" :key="evt.id" class="px-5 py-2.5 text-sm">
             <StatusBadge :variant="evt.eventType === 'NEW' ? 'green' : 'yellow'" class="mr-2">
               {{ evt.eventType }}
             </StatusBadge>
-            <span class="text-gray-700">{{ evt.vacancy?.title || "Unknown title" }}</span>
-            <span class="text-gray-400 ml-2 text-xs">{{ formatTime(evt.timestamp) }}</span>
+            <router-link
+              :to="`/vacancies/${encodeURIComponent(evt.vacancyId)}`"
+              class="text-gray-700 hover:underline"
+              >{{ evt.title || "Unknown title" }}</router-link
+            >
+            <span v-if="evt.companyName" class="text-gray-400 ml-2 text-xs">{{
+              evt.companyName
+            }}</span>
+            <span v-if="evt.postedAt" class="text-gray-400 ml-2 text-xs">{{
+              formatTime(evt.postedAt)
+            }}</span>
           </div>
         </div>
         <div v-else class="p-5 text-sm text-gray-400 text-center">Waiting for updates...</div>

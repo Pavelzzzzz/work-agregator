@@ -135,7 +135,16 @@ describe("vacancy store", () => {
       const store = useVacancyStore();
       store.subscribe();
 
-      const evt = { eventType: "NEW", vacancy: { id: "1" }, timestamp: "2024-01-01" };
+      const evt = {
+        id: "evt-1",
+        vacancyId: "1",
+        title: "Java Developer",
+        companyName: null,
+        postedAt: "2024-01-01",
+        sourceName: null,
+        eventType: "NEW" as const,
+        sourceUrl: null,
+      };
       callback(evt);
 
       expect(store.events).toHaveLength(1);
@@ -153,11 +162,20 @@ describe("vacancy store", () => {
       store.subscribe();
 
       for (let i = 0; i < 110; i++) {
-        callback({ eventType: "NEW", vacancy: { id: String(i) }, timestamp: "" });
+        callback({
+          id: `evt-${i}`,
+          vacancyId: String(i),
+          title: "",
+          companyName: null,
+          postedAt: "",
+          sourceName: null,
+          eventType: "NEW",
+          sourceUrl: null,
+        });
       }
 
       expect(store.events).toHaveLength(100);
-      expect(store.events[0].vacancy.id).toBe("109");
+      expect(store.events[0].vacancyId).toBe("109");
     });
   });
 

@@ -137,14 +137,19 @@ describe("vacancyApi", () => {
       expect(capturedInstance).not.toBeNull();
 
       const fakeEvent = {
-        data: '{"eventType":"NEW","vacancy":{},"timestamp":"2024-01-01"}',
+        data: '{"id":"evt-1","vacancyId":"v-1","title":"Java Developer","companyName":"Acme","postedAt":"2024-01-01T00:00:00","sourceName":"rabota.by","eventType":"NEW","sourceUrl":"https://example.com/1"}',
       };
       capturedInstance.onmessage(fakeEvent as MessageEvent);
 
       expect(onEvent).toHaveBeenCalledWith({
+        id: "evt-1",
+        vacancyId: "v-1",
+        title: "Java Developer",
+        companyName: "Acme",
+        postedAt: "2024-01-01T00:00:00",
+        sourceName: "rabota.by",
         eventType: "NEW",
-        vacancy: {},
-        timestamp: "2024-01-01",
+        sourceUrl: "https://example.com/1",
       });
 
       unsubscribe();

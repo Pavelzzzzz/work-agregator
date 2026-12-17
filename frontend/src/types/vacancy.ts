@@ -50,7 +50,12 @@ export interface SearchResponse {
 }
 
 export interface VacancyUpdateEvent {
+  id: string;
+  vacancyId: string;
+  title: string;
+  companyName: string | null;
+  postedAt: string | null;
+  sourceName: string | null;
   eventType: "NEW" | "UPDATED";
-  vacancy: Vacancy;
-  timestamp: string;
+  sourceUrl: string | null;
 }
