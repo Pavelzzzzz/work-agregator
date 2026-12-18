@@ -41,7 +41,9 @@ const router = createRouter({
 });
 
 /** Mount the generator with a pre-populated application store. */
-async function mountGenerator(opts: { resumes?: number; applications?: ReturnType<typeof makeApplication>[] } = {}) {
+async function mountGenerator(
+  opts: { resumes?: number; applications?: ReturnType<typeof makeApplication>[] } = {},
+) {
   const store = useApplicationStore();
   mockResumeList.mockResolvedValue(
     Array.from({ length: opts.resumes ?? 0 }, (_, i) =>

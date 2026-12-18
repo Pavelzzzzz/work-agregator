@@ -28,7 +28,12 @@ vi.mock("@/api/vacancy", () => ({
 import Dashboard from "@/components/dashboard/Dashboard.vue";
 import { companyApi } from "@/api/company";
 import { vacancyApi } from "@/api/vacancy";
-import { makeCompany, makeCompanySearchResponse, makeSearchResponse, makeUpdateEvent } from "../fixtures";
+import {
+  makeCompany,
+  makeCompanySearchResponse,
+  makeSearchResponse,
+  makeUpdateEvent,
+} from "../fixtures";
 
 const mockCompanyList = vi.mocked(companyApi.list);
 const mockedSearch = vi.mocked(vacancyApi.search);
@@ -54,10 +59,9 @@ describe("Dashboard page", () => {
     sseCallback = null;
     unsubscribeSpy = vi.fn();
     mockCompanyList.mockResolvedValue(
-      makeCompanySearchResponse(
-        [makeCompany({ id: "c1", name: "Acme", scanStatus: "ACTIVE" })],
-        { total: 1 },
-      ),
+      makeCompanySearchResponse([makeCompany({ id: "c1", name: "Acme", scanStatus: "ACTIVE" })], {
+        total: 1,
+      }),
     );
     mockedSearch.mockResolvedValue(makeSearchResponse([], { total: 0 }));
     mockedSubscribe.mockImplementation((cb) => {
@@ -131,9 +135,7 @@ describe("Dashboard page", () => {
     expect(wrapper.text()).not.toContain("Waiting for updates...");
 
     // The counter card must reflect the event count.
-    const counterCard = wrapper
-      .findAll("p.text-3xl")
-      .find((p) => p.text() === "2");
+    const counterCard = wrapper.findAll("p.text-3xl").find((p) => p.text() === "2");
     expect(counterCard).toBeDefined();
 
     const clearButton = wrapper.findAll("button").find((b) => b.text() === "Clear");
@@ -147,9 +149,7 @@ describe("Dashboard page", () => {
   it("links each company row to its company page", async () => {
     const wrapper = await mountDashboard();
 
-    const link = wrapper
-      .findAll("a")
-      .find((a) => a.text().includes("Acme"));
+    const link = wrapper.findAll("a").find((a) => a.text().includes("Acme"));
     expect(link).toBeDefined();
     expect(link!.attributes("href")).toBe("/companies/Acme");
   });

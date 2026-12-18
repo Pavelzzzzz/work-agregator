@@ -82,7 +82,10 @@ describe("VacancyList page", () => {
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="skill-multiselect-toggle"]').exists()).toBe(true);
     expect(
-      wrapper.findAll("button").find((b) => b.text() === "Search")?.attributes("disabled"),
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "Search")
+        ?.attributes("disabled"),
     ).toBeUndefined();
   });
 
@@ -105,7 +108,10 @@ describe("VacancyList page", () => {
     await control(wrapper, "Salary max").setValue("5000");
     await wrapper.find("select").setValue("FULL_TIME");
     await wrapper.find('input[type="checkbox"]').setValue(true);
-    await wrapper.findAll("button").find((b) => b.text() === "Search")!.trigger("click");
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "Search")!
+      .trigger("click");
     await flushPromises();
 
     expect(mockedSearch).toHaveBeenCalledTimes(1);
@@ -149,7 +155,10 @@ describe("VacancyList page", () => {
       .find((l) => l.text().includes("Java"))!
       .find('input[type="checkbox"]');
     await javaCheckbox.setValue(true);
-    await wrapper.findAll("button").find((b) => b.text() === "Search")!.trigger("click");
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "Search")!
+      .trigger("click");
     await flushPromises();
 
     expect(mockedSearch).toHaveBeenCalledWith(expect.objectContaining({ skills: ["Java"] }));
@@ -157,10 +166,13 @@ describe("VacancyList page", () => {
 
   it("renders the total counter and a card per result", async () => {
     mockedSearch.mockResolvedValue(
-      makeSearchResponse([
-        makeVacancy({ id: "v1", title: "Java Developer" }),
-        makeVacancy({ id: "v2", title: "Go Developer" }),
-      ], { total: 137 }),
+      makeSearchResponse(
+        [
+          makeVacancy({ id: "v1", title: "Java Developer" }),
+          makeVacancy({ id: "v2", title: "Go Developer" }),
+        ],
+        { total: 137 },
+      ),
     );
 
     const wrapper = await mountPage();
