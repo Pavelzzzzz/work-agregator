@@ -90,4 +90,23 @@ describe("SkillMultiSelect", () => {
     await wrapper.find(".fixed").trigger("click");
     expect(wrapper.find('[data-testid="skill-multiselect-panel"]').exists()).toBe(false);
   });
+
+  it("renders no full-viewport overlay while the dropdown is closed", () => {
+    // Regression: the backdrop used to be rendered unconditionally, so its
+    // `fixed inset-0` layer swallowed clicks on every page control above it.
+    const wrapper = mountSelect();
+    expect(wrapper.findAll(".fixed")).toHaveLength(0);
+    expect(wrapper.find('[data-testid="skill-multiselect-backdrop"]').exists()).toBe(false);
+  });
+
+  it("renders exactly one backdrop overlay while the dropdown is open", async () => {
+    const wrapper = mountSelect();
+    await wrapper.find('[data-testid="skill-multiselect-toggle"]').trigger("click");
+    expect(wrapper.findAll(".fixed")).toHaveLength(1);
+    expect(wrapper.find('[data-testid="skill-multiselect-backdrop"]').exists()).toBe(true);
+
+    // Closing via the backdrop removes the overlay from the DOM again.
+    await wrapper.find('[data-testid="skill-multiselect-backdrop"]').trigger("click");
+    expect(wrapper.findAll(".fixed")).toHaveLength(0);
+  });
 });

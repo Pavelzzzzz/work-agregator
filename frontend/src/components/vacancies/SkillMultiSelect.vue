@@ -1,6 +1,6 @@
 <template>
   <div class="relative">
-    <div class="fixed inset-0 z-10" @click="open = false"></div>
+    <div v-if="open" class="fixed inset-0 z-10" data-testid="skill-multiselect-backdrop" @click="open = false"></div>
     <button
       type="button"
       class="relative z-20 w-48 border rounded-lg px-3 py-2 text-sm bg-white text-left flex items-center justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
